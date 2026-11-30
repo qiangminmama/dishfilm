@@ -70,3 +70,40 @@ CREATE TABLE IF NOT EXISTS preview_plans (
   reference_files TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+
+-- Fridge inventory. Items are created only after the user confirms a scan, because vision output can be wrong.
+-- added_at is when the item went into the fridge; days stored = now - added_at.
+-- expires_on is the estimated date the item should be used by (set from the shelf-life table on creation).
+CREATE TABLE IF NOT EXISTS fridge_scans (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  upload_id TEXT REFERENCES uploads(id) ON DELETE SET NULL,
+  status TEXT NOT NULL CHECK (status IN ('succeeded','failed')),
+  result_json TEXT,
+  error TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_fridge_scans_user ON fridge_scans(user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS fridge_items (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  scan_id TEXT REFERENCES fridge_scans(id) ON DELETE SET NULL,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL,
+  quantity TEXT,
+  added_at TEXT NOT NULL,
+  expires_on TEXT NOT NULL,
+  used_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_fridge_items_user ON fridge_items(user_id, used_at, expires_on);
+
+-- Monthly counter for fridge scans (vision calls cost money, so they are quota-limited like recognitions).
+CREATE TABLE IF NOT EXISTS fridge_usage (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  period TEXT NOT NULL,
+  scans INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, period)
+);

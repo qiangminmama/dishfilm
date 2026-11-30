@@ -13,7 +13,21 @@ public record DishfilmProperties(
     Billing billing,
     Recognition recognition,
     Planner planner,
-    Images images) {
+    Images images,
+    Fridge fridge) {
+
+  /**
+   * Fridge scanning and idea generation. provider "ark" calls a vision model (needs apiKey and model);
+   * "mock" returns a fixed sample. freeMonthlyScans and proMonthlyScans cap vision calls per month.
+   */
+  public record Fridge(
+      String provider,
+      String apiKey,
+      String baseUrl,
+      String model,
+      int freeMonthlyScans,
+      int proMonthlyScans,
+      long timeoutMs) {}
 
   /**
    * LLM storyboard planner. provider "ark" calls a chat model (needs apiKey and model);

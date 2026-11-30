@@ -85,3 +85,12 @@ dishfilm:
     model: ${ARK_IMAGE_MODEL:}
     size: ${IMAGE_SIZE:1024x1792}
     timeout-ms: ${IMAGE_TIMEOUT_MS:120000}
+  fridge:
+    # 'ark' = vision model reads the fridge photo and suggests dishes. 'mock' = fixed sample.
+    provider: ${FRIDGE_PROVIDER:mock}
+    api-key: ${ARK_API_KEY:}
+    base-url: "${ARK_BASE_URL:https://ark.cn-beijing.volces.com/api/v3}"
+    model: ${ARK_FRIDGE_MODEL:}
+    free-monthly-scans: ${FREE_MONTHLY_FRIDGE_SCANS:10}
+    pro-monthly-scans: ${PRO_MONTHLY_FRIDGE_SCANS:100}
+    timeout-ms: ${FRIDGE_TIMEOUT_MS:60000}
