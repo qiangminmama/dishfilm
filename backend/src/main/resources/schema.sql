@@ -1,0 +1,63 @@
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  plan TEXT NOT NULL DEFAULT 'free',
+  plan_expires_at TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+
+CREATE TABLE IF NOT EXISTS uploads (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  mime TEXT NOT NULL,
+  bytes INTEGER NOT NULL,
+  file_name TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS previews (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  upload_id TEXT REFERENCES uploads(id) ON DELETE SET NULL,
+  status TEXT NOT NULL CHECK (status IN ('queued','running','succeeded','failed','cancelled')),
+  progress INTEGER NOT NULL DEFAULT 0,
+  provider TEXT NOT NULL,
+  provider_task_id TEXT,
+  input_json TEXT NOT NULL,
+  result_json TEXT,
+  error TEXT,
+  saved INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_previews_user ON previews(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_previews_status ON previews(status, created_at);
+
+-- Monthly counters for quota. Incremented on create; refunded only when the job is cancelled while
+-- queued or when the provider fails. Deleting a preview never reduces usage.
+CREATE TABLE IF NOT EXISTS usage (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  period TEXT NOT NULL,
+  previews INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, period)
+);
+
+-- Photo recognition results. Failed attempts are stored too, because each one calls the model.
+CREATE TABLE IF NOT EXISTS recognitions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  upload_id TEXT REFERENCES uploads(id) ON DELETE SET NULL,
+  status TEXT NOT NULL CHECK (status IN ('succeeded','failed')),
+  provider TEXT NOT NULL,
+  result_json TEXT,
+  error TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_recognitions_user ON recognitions(user_id, created_at);
