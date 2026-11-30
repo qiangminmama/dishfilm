@@ -70,3 +70,18 @@ dishfilm:
     provider: ${BILLING_PROVIDER:none}
     # Lets developers grant Pro locally without a store. Keep false in production.
     dev-grant-enabled: ${BILLING_DEV_GRANT:false}
+  planner:
+    # 'ark' = LLM writes the scene plan and video prompt. 'mock' = built from recipe steps.
+    provider: ${PLANNER_PROVIDER:mock}
+    api-key: ${ARK_API_KEY:}
+    base-url: "${ARK_BASE_URL:https://ark.cn-beijing.volces.com/api/v3}"
+    model: ${ARK_PLANNER_MODEL:}
+    timeout-ms: ${PLANNER_TIMEOUT_MS:60000}
+  images:
+    # 'ark' = Seedream generates one reference still per scene. 'mock' = placeholder PNG.
+    provider: ${IMAGE_PROVIDER:mock}
+    api-key: ${ARK_API_KEY:}
+    base-url: "${ARK_BASE_URL:https://ark.cn-beijing.volces.com/api/v3}"
+    model: ${ARK_IMAGE_MODEL:}
+    size: ${IMAGE_SIZE:1024x1792}
+    timeout-ms: ${IMAGE_TIMEOUT_MS:120000}

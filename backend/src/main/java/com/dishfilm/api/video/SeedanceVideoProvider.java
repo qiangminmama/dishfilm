@@ -46,12 +46,9 @@ public class SeedanceVideoProvider implements VideoProvider {
 
     List<Map<String, Object>> content = new ArrayList<>();
     content.add(Map.<String, Object>of("type", "text", "text", request.prompt()));
-    if (request.photo() != null) {
+    for (ReferenceImage ref : request.references()) {
       String dataUrl =
-          "data:"
-              + request.photo().mime()
-              + ";base64,"
-              + Base64.getEncoder().encodeToString(request.photo().bytes());
+          "data:" + ref.mime() + ";base64," + Base64.getEncoder().encodeToString(ref.bytes());
       content.add(
           Map.<String, Object>of(
               "type", "image_url",

@@ -1,21 +1,24 @@
 package com.dishfilm.api.video;
 
-import com.dishfilm.api.recipe.RecipeCatalog;
+import com.dishfilm.api.storyboard.ProductionPlan;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
-/** No AI service: returns a storyboard built from the recipe steps. Default for local development. */
+/**
+ * No AI video service. Returns the storyboard from the production plan so the app can show the
+ * planned shots. Default for local development.
+ */
 @Component("demo")
 public class DemoVideoProvider implements VideoProvider {
 
   @Override
   public Submission submit(GenerationRequest request) {
     List<PreviewResult.StoryFrame> frames = new ArrayList<>();
-    List<RecipeCatalog.Step> steps = request.recipe().steps();
-    for (int i = 0; i < steps.size(); i++) {
-      RecipeCatalog.Step step = steps.get(i);
-      frames.add(new PreviewResult.StoryFrame(i + 1, step.title(), step.text(), 4));
+    for (ProductionPlan.Scene scene : request.plan().scenes()) {
+      frames.add(
+          new PreviewResult.StoryFrame(
+              scene.index(), scene.title(), scene.overlayText(), scene.durationSec()));
     }
     return Submission.done(
         new PreviewResult(frames, null, "Demo storyboard. No AI video was generated."));

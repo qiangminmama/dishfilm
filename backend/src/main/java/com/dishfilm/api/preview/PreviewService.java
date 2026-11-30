@@ -7,9 +7,17 @@ import com.dishfilm.api.common.Ids;
 import com.dishfilm.api.common.JsonCodec;
 import com.dishfilm.api.config.DishfilmProperties;
 import com.dishfilm.api.recipe.RecipeCatalog;
+import com.dishfilm.api.storyboard.ProductionPlan;
 import com.dishfilm.api.video.PreviewResult;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -17,6 +25,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class PreviewService {
+
+  private static final Logger log = LoggerFactory.getLogger(PreviewService.class);
 
   private final JdbcTemplate jdbc;
   private final TransactionTemplate tx;
@@ -158,6 +168,20 @@ public class PreviewService {
     }
     // Usage is not reduced on delete, so deleting previews cannot be used to get more quota.
     jdbc.update("DELETE FROM previews WHERE id = ?", id);
+    deleteReferenceFiles(id);
+  }
+
+  /** Removes the generated reference stills for a preview. Files are not needed after deletion. */
+  private void deleteReferenceFiles(String previewId) {
+    Path dir = Path.of(props.dataDir(), "uploads", "refs", previewId);
+    if (!Files.isDirectory(dir)) {
+      return;
+    }
+    try (Stream<Path> files = Files.walk(dir)) {
+      files.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
+    } catch (IOException e) {
+      log.warn("Could not remove reference files for preview {}: {}", previewId, e.getMessage());
+    }
   }
 
   private PreviewRow findOwned(String userId, String id) {
@@ -189,8 +213,18 @@ public class PreviewService {
         row.saved(),
         row.error(),
         json.read(row.inputJson(), RecipeCatalog.Snapshot.class),
+        findPlanJson(row.id()),
         row.resultJson() == null ? null : json.read(row.resultJson(), PreviewResult.class),
         row.createdAt(),
         row.updatedAt());
+  }
+
+  private ProductionPlan findPlanJson(String previewId) {
+    List<String> rows =
+        jdbc.query(
+            "SELECT plan_json FROM preview_plans WHERE preview_id = ?",
+            (rs, n) -> rs.getString("plan_json"),
+            previewId);
+    return rows.isEmpty() ? null : json.read(rows.get(0), ProductionPlan.class);
   }
 }

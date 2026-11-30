@@ -11,7 +11,22 @@ public record DishfilmProperties(
     Worker worker,
     Seedance seedance,
     Billing billing,
-    Recognition recognition) {
+    Recognition recognition,
+    Planner planner,
+    Images images) {
+
+  /**
+   * LLM storyboard planner. provider "ark" calls a chat model (needs apiKey and model);
+   * provider "mock" builds the plan from the recipe steps with no network call.
+   */
+  public record Planner(String provider, String apiKey, String baseUrl, String model, long timeoutMs) {}
+
+  /**
+   * Reference-image generator. provider "ark" calls a Seedream image model; "mock" uses a placeholder
+   * PNG for each scene. size is a Seedream size string such as "1024x1792".
+   */
+  public record Images(
+      String provider, String apiKey, String baseUrl, String model, String size, long timeoutMs) {}
 
   public record Upload(long maxBytes) {}
 

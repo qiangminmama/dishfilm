@@ -5,10 +5,14 @@ import com.dishfilm.api.common.Ids;
 import com.dishfilm.api.common.JsonCodec;
 import com.dishfilm.api.config.DishfilmProperties;
 import com.dishfilm.api.recipe.RecipeCatalog;
+import com.dishfilm.api.storyboard.ProductionPlan;
+import com.dishfilm.api.storyboard.ReferenceImageGenerator;
+import com.dishfilm.api.storyboard.StoryboardPlanner;
 import com.dishfilm.api.video.GenerationRequest;
 import com.dishfilm.api.video.PollResult;
 import com.dishfilm.api.video.PreviewResult;
 import com.dishfilm.api.video.ProviderException;
+import com.dishfilm.api.video.ReferenceImage;
 import com.dishfilm.api.video.Submission;
 import com.dishfilm.api.video.VideoProvider;
 import java.io.IOException;
@@ -16,8 +20,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -27,10 +36,16 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Background worker. Job state lives in SQLite, so a restart resumes work:
- * queued jobs are started, and running jobs with a remote task id are polled until they finish.
+ * Background worker. Job state lives in SQLite, so a restart resumes work.
  *
- * <p>Single-instance design. Run one API process per database file.
+ * <p>Stages for a queued preview:
+ * <ol>
+ *   <li>Planning (background pool): LLM production plan, then reference stills. Saved to preview_plans.</li>
+ *   <li>Submit: the video provider receives the plan and references and returns a task id or a result.</li>
+ *   <li>Poll: running jobs with a task id are polled until they finish.</li>
+ * </ol>
+ * Planning runs off the scheduler thread so slow LLM calls never block polling.
+ * Single-instance design. Run one API process per database file.
  */
 @Component
 public class PreviewWorker {
@@ -43,18 +58,27 @@ public class PreviewWorker {
   private final Map<String, VideoProvider> providers;
   private final BillingService billing;
   private final JsonCodec json;
+  private final StoryboardPlanner planner;
+  private final ReferenceImageGenerator images;
+  private final ExecutorService planningPool =
+      Executors.newFixedThreadPool(2, r -> new Thread(r, "preview-planner"));
+  private final Set<String> inFlight = ConcurrentHashMap.newKeySet();
 
   public PreviewWorker(
       JdbcTemplate jdbc,
       DishfilmProperties props,
       Map<String, VideoProvider> providers,
       BillingService billing,
-      JsonCodec json) {
+      JsonCodec json,
+      StoryboardPlanner planner,
+      ReferenceImageGenerator images) {
     this.jdbc = jdbc;
     this.props = props;
     this.providers = providers;
     this.billing = billing;
     this.json = json;
+    this.planner = planner;
+    this.images = images;
   }
 
   private record StoredUpload(String mime, String fileName) {}
@@ -95,17 +119,44 @@ public class PreviewWorker {
               "UPDATE previews SET status = 'running', updated_at = ? WHERE id = ? AND status = 'queued'",
               Ids.now(),
               row.id());
-      if (claimed == 1) {
-        submit(row);
+      if (claimed == 1 && inFlight.add(row.id())) {
+        planningPool.submit(
+            () -> {
+              try {
+                prepareAndSubmit(row);
+              } finally {
+                inFlight.remove(row.id());
+              }
+            });
       }
     }
   }
 
-  private void submit(PreviewRow row) {
+  /**
+   * Plans, generates reference stills (only on the first attempt), then submits the video job.
+   * Any failure ends the preview as failed and refunds the quota.
+   */
+  private void prepareAndSubmit(PreviewRow row) {
     try {
       RecipeCatalog.Snapshot recipe = json.read(row.inputJson(), RecipeCatalog.Snapshot.class);
-      GenerationRequest.Photo photo = loadPhoto(row.uploadId());
-      Submission submission = provider(row.provider()).submit(new GenerationRequest(recipe, photo));
+      ReferenceImage photo = loadPhoto(row.uploadId());
+      ProductionPlan plan = findPlan(row.id());
+      List<ReferenceImage> refs;
+      if (plan == null) {
+        plan = planner.plan(recipe, photo != null);
+        List<ReferenceImage> stills = images.generate(plan);
+        refs = new ArrayList<>();
+        if (photo != null) {
+          refs.add(photo);
+        }
+        refs.addAll(stills);
+        savePlan(row.id(), plan, refs);
+      } else {
+        refs = loadReferences(row.id());
+      }
+
+      Submission submission =
+          provider(row.provider()).submit(new GenerationRequest(recipe, plan, refs));
       if (submission.result() != null) {
         succeed(row, submission.result());
       } else {
@@ -196,7 +247,67 @@ public class PreviewWorker {
     return provider;
   }
 
-  private GenerationRequest.Photo loadPhoto(String uploadId) throws IOException {
+  private ProductionPlan findPlan(String previewId) {
+    List<String> rows =
+        jdbc.query(
+            "SELECT plan_json FROM preview_plans WHERE preview_id = ?",
+            (rs, n) -> rs.getString("plan_json"),
+            previewId);
+    return rows.isEmpty() ? null : json.read(rows.get(0), ProductionPlan.class);
+  }
+
+  /** Writes reference images under data/uploads/refs/{previewId} and records their file names. */
+  private void savePlan(String previewId, ProductionPlan plan, List<ReferenceImage> refs)
+      throws IOException {
+    Path dir = refDir(previewId);
+    Files.createDirectories(dir);
+    List<String> names = new ArrayList<>();
+    for (int i = 0; i < refs.size(); i++) {
+      String name = "ref-" + i + extensionFor(refs.get(i).mime());
+      Files.write(dir.resolve(name), refs.get(i).bytes());
+      names.add(name);
+    }
+    jdbc.update(
+        "INSERT OR REPLACE INTO preview_plans (preview_id, plan_json, reference_files, created_at) "
+            + "VALUES (?, ?, ?, ?)",
+        previewId,
+        json.write(plan),
+        json.write(names),
+        Ids.now());
+  }
+
+  private List<ReferenceImage> loadReferences(String previewId) throws IOException {
+    String namesJson =
+        jdbc.queryForObject(
+            "SELECT reference_files FROM preview_plans WHERE preview_id = ?", String.class, previewId);
+    List<String> names = List.of(json.read(namesJson, String[].class));
+    Path dir = refDir(previewId);
+    List<ReferenceImage> out = new ArrayList<>();
+    for (String file : names) {
+      out.add(new ReferenceImage(mimeFor(file), Files.readAllBytes(dir.resolve(file))));
+    }
+    return out;
+  }
+
+  private Path refDir(String previewId) {
+    return Path.of(props.dataDir(), "uploads", "refs", previewId);
+  }
+
+  private static String extensionFor(String mime) {
+    return switch (mime) {
+      case "image/jpeg" -> ".jpg";
+      case "image/webp" -> ".webp";
+      default -> ".png";
+    };
+  }
+
+  private static String mimeFor(String file) {
+    if (file.endsWith(".jpg")) return "image/jpeg";
+    if (file.endsWith(".webp")) return "image/webp";
+    return "image/png";
+  }
+
+  private ReferenceImage loadPhoto(String uploadId) throws IOException {
     if (uploadId == null) {
       return null;
     }
@@ -210,6 +321,6 @@ public class PreviewWorker {
     }
     StoredUpload upload = rows.get(0);
     byte[] bytes = Files.readAllBytes(Path.of(props.dataDir(), "uploads", upload.fileName()));
-    return new GenerationRequest.Photo(upload.mime(), bytes);
+    return new ReferenceImage(upload.mime(), bytes);
   }
 }

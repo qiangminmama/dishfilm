@@ -61,3 +61,12 @@ CREATE TABLE IF NOT EXISTS recognitions (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_recognitions_user ON recognitions(user_id, created_at);
+
+-- Production brief for a preview: the LLM plan and the reference stills (stored as files under
+-- data/uploads/refs). Written by the planning stage before the video job is submitted to the provider.
+CREATE TABLE IF NOT EXISTS preview_plans (
+  preview_id TEXT PRIMARY KEY REFERENCES previews(id) ON DELETE CASCADE,
+  plan_json TEXT NOT NULL,
+  reference_files TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
