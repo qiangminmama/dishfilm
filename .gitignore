@@ -1,0 +1,36 @@
+# Java / Maven build output
+backend/target/
+*.class
+*.jar
+*.war
+
+# Dependencies and local build output
+node_modules/
+dist/
+build/
+.expo/
+.gradle/
+android/build/
+ios/Pods/
+
+# Runtime data and secrets
+data/
+.env
+.env.*
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.keystore
+*.jks
+google-services.json
+GoogleService-Info.plist
+
+# Logs
+*.log
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
