@@ -1,0 +1,53 @@
+{
+  "expo": {
+    "name": "DishFilm",
+    "slug": "dishfilm",
+    "scheme": "dishfilm",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.dishfilm.app",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "DishFilm reads a food or fridge photo you choose so it can identify the dish or ingredients.",
+        "NSCameraUsageDescription": "DishFilm uses the camera to photograph a dish or your fridge contents."
+      }
+    },
+    "android": {
+      "package": "com.dishfilm.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-router",
+        {
+          "root": "src/app"
+        }
+      ],
+      "expo-status-bar",
+      "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "DishFilm reads a food or fridge photo you choose so it can identify the dish or ingredients.",
+          "cameraPermission": "DishFilm uses the camera to photograph a dish or your fridge contents."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
