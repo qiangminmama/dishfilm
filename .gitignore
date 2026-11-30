@@ -17,6 +17,7 @@ ios/Pods/
 data/
 .env
 .env.*
+!.env.example
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
