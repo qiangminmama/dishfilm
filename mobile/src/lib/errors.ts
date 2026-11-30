@@ -14,9 +14,20 @@ export function messageFor(e: unknown): string {
         return 'This item is not ready yet.';
       case 'fridge_empty':
         return 'Add some items to your fridge first.';
+      case 'billing_not_configured':
+        return 'Subscriptions are not available yet. Please try again later.';
+      case 'invalid_recovery_code':
+        return 'That recovery code is not valid or has already been used.';
+      case 'app_account_mismatch':
+        return 'This purchase belongs to a different DishFilm account. Sign in to the account that bought it.';
+      case 'subscription_owned_by_other_account':
+        return 'This subscription is already linked to another DishFilm account.';
+      case 'invalid_receipt':
+        return 'The App Store could not verify this purchase. Please try Restore purchases.';
       default:
         return e.message;
     }
   }
+  if (e instanceof Error) return e.message;
   return 'Something went wrong. Please try again.';
 }

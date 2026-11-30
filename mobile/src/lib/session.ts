@@ -23,6 +23,11 @@ export async function ensureSession(): Promise<string> {
   return token;
 }
 
+/** Replaces the stored token, e.g. after recovering an account on this device. */
+export async function saveToken(token: string): Promise<void> {
+  await SecureStore.setItemAsync(TOKEN_KEY, token);
+}
+
 export async function clearSession(): Promise<void> {
   await SecureStore.deleteItemAsync(TOKEN_KEY);
 }

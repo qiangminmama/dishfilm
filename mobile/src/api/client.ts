@@ -103,6 +103,9 @@ export async function uploadImage(uri: string, mime: string): Promise<{ uploadId
 export const api = {
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, body?: Json) => request<T>(path, { method: 'POST', body: body ?? {} }),
+  /** POST without a bearer token, for the public recovery endpoint. */
+  postPublic: <T>(path: string, body?: Json) =>
+    request<T>(path, { method: 'POST', body: body ?? {}, anonymous: true }),
   put: <T>(path: string, body: Json) => request<T>(path, { method: 'PUT', body }),
   del: (path: string) => request<void>(path, { method: 'DELETE' }),
 };

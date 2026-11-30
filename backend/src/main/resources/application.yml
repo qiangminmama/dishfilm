@@ -66,10 +66,16 @@ dishfilm:
     pro-monthly: ${PRO_MONTHLY_RECOGNITIONS:200}
     timeout-ms: ${RECOGNITION_TIMEOUT_MS:60000}
   billing:
-    # 'none' = no store receipt verification configured yet.
+    # 'apple' = verify StoreKit 2 transactions; 'none' = no store receipt verification configured.
     provider: ${BILLING_PROVIDER:none}
     # Lets developers grant Pro locally without a store. Keep false in production.
     dev-grant-enabled: ${BILLING_DEV_GRANT:false}
+    # Apple StoreKit 2 verification. Needs the bundle ID, the Apple Root CA file path, and the Pro product IDs.
+    apple-bundle-id: ${APPLE_BUNDLE_ID:}
+    apple-root-cert-path: ${APPLE_ROOT_CERT_PATH:}
+    apple-pro-product-ids: ${APPLE_PRO_PRODUCT_IDS:com.dishfilm.pro.monthly,com.dishfilm.pro.yearly}
+    # Accept StoreKit Sandbox/Xcode transactions. Keep false in production.
+    apple-allow-sandbox: ${APPLE_ALLOW_SANDBOX:false}
   planner:
     # 'ark' = LLM writes the scene plan and video prompt. 'mock' = built from recipe steps.
     provider: ${PLANNER_PROVIDER:mock}

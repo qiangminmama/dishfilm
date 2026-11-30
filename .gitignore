@@ -26,6 +26,10 @@ data/
 google-services.json
 GoogleService-Info.plist
 
+# Apple certificates are downloaded per deployment; only the instructions are tracked.
+backend/certs/*
+!backend/certs/README.md
+
 # Logs
 *.log
 

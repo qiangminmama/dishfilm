@@ -19,6 +19,10 @@ public class WebConfig implements WebMvcConfigurer {
     // Only these endpoints are public. Everything else under /v1 needs a bearer token.
     registry.addInterceptor(authInterceptor)
         .addPathPatterns("/v1/**")
-        .excludePathPatterns("/v1/auth/anonymous", "/v1/recipes/sample");
+        .excludePathPatterns(
+            "/v1/auth/anonymous",
+            "/v1/auth/recover",
+            "/v1/recipes/sample",
+            "/v1/billing/apple/notifications");
   }
 }

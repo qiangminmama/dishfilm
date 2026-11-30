@@ -14,6 +14,8 @@ services:
       - "8787:8787"
     volumes:
       - dishfilm-data:/app/data
+      # Apple Root CA (read-only). See backend/certs/README.md.
+      - ./backend/certs:/app/certs:ro
 
 volumes:
   dishfilm-data:

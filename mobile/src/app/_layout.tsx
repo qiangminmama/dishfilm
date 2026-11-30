@@ -58,6 +58,8 @@ export default function RootLayout() {
         <Stack.Screen name="library" options={{ title: 'Saved previews' }} />
         <Stack.Screen name="fridge/index" options={{ title: 'My fridge' }} />
         <Stack.Screen name="fridge/scan" options={{ title: 'Scan fridge' }} />
+        <Stack.Screen name="paywall" options={{ title: 'DishFilm Pro' }} />
+        <Stack.Screen name="settings" options={{ title: 'Account' }} />
       </Stack>
     </SafeAreaProvider>
   );

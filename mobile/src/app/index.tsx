@@ -1,17 +1,20 @@
-import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ScrollView, StyleSheet, Text } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 import { accountApi } from '../api/endpoints';
 import type { Me } from '../api/types';
 import { Button, Card } from '../components/ui';
+import { BILLING_SUPPORTED } from '../lib/billing';
 import { colors, space } from '../lib/theme';
 
 export default function Home() {
   const [me, setMe] = useState<Me | null>(null);
 
-  useEffect(() => {
-    accountApi.me().then(setMe).catch(() => setMe(null));
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      accountApi.me().then(setMe).catch(() => setMe(null));
+    }, []),
+  );
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
@@ -39,6 +42,24 @@ export default function Home() {
         <Text style={styles.cardTitle}>Saved previews</Text>
         <Text style={styles.body}>Previews you chose to keep.</Text>
         <Button title="View saved" variant="secondary" onPress={() => router.push('/library')} />
+      </Card>
+
+      <Card>
+        <Text style={styles.cardTitle}>{me?.plan === 'pro' ? 'DishFilm Pro' : 'Plan & account'}</Text>
+        <Text style={styles.body}>
+          {me?.plan === 'pro'
+            ? 'Your Pro subscription is active. Manage it or restore purchases on another device.'
+            : 'Upgrade for 60 previews, 200 photo analyses and 100 fridge scans each month.'}
+        </Text>
+        {BILLING_SUPPORTED ? (
+          <Button
+            title={me?.plan === 'pro' ? 'Manage plan' : 'Upgrade to Pro'}
+            onPress={() => router.push(me?.plan === 'pro' ? '/settings' : '/paywall')}
+          />
+        ) : (
+          <Text style={styles.body}>DishFilm Pro subscriptions are available in the iOS app.</Text>
+        )}
+        <Button title="Account & recovery code" variant="secondary" onPress={() => router.push('/settings')} />
       </Card>
 
       {me ? (

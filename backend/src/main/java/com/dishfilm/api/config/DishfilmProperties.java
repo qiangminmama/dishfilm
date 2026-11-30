@@ -1,5 +1,6 @@
 package com.dishfilm.api.config;
 
+import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "dishfilm")
@@ -57,7 +58,18 @@ public record DishfilmProperties(
       long pollIntervalMs,
       int maxPolls) {}
 
-  public record Billing(String provider, boolean devGrantEnabled) {}
+  /**
+   * Store billing. Apple: appleBundleId must match the app; appleRootCertPath points to the Apple Root CA
+   * (DER or PEM file, from apple.com/certificateauthority); appleProProductIds lists the Pro product IDs.
+   * appleAllowSandbox must stay false in production so sandbox receipts cannot unlock Pro.
+   */
+  public record Billing(
+      String provider,
+      boolean devGrantEnabled,
+      String appleBundleId,
+      String appleRootCertPath,
+      List<String> appleProProductIds,
+      boolean appleAllowSandbox) {}
 
   /**
    * Photo recognition. provider "ark" calls a Volcano Ark vision model (needs apiKey and model);

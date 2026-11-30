@@ -10,13 +10,21 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.dishfilm.app",
+      "buildNumber": "1",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "DishFilm reads a food or fridge photo you choose so it can identify the dish or ingredients.",
-        "NSCameraUsageDescription": "DishFilm uses the camera to photograph a dish or your fridge contents."
+        "NSCameraUsageDescription": "DishFilm uses the camera to photograph a dish or your fridge contents.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
       }
     },
     "android": {
       "package": "com.dishfilm.app",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -38,6 +46,16 @@
       ],
       "expo-status-bar",
       "expo-image",
+      "expo-iap",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#FBF8F2"
+        }
+      ],
       [
         "expo-image-picker",
         {

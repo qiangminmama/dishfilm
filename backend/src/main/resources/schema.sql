@@ -107,3 +107,28 @@ CREATE TABLE IF NOT EXISTS fridge_usage (
   scans INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (user_id, period)
 );
+
+-- One-time recovery codes. Only the SHA-256 hash is stored. A user can generate a new code from any
+-- signed-in device; using a code creates a fresh session on another device (see AuthService).
+CREATE TABLE IF NOT EXISTS recovery_codes (
+  code_hash TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL,
+  used_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_recovery_codes_user ON recovery_codes(user_id);
+
+-- Store subscriptions (Apple StoreKit 2). One row per transaction; renewals add rows with the same
+-- original_transaction_id. The user's plan is derived from the latest unrevoked expiry (see BillingService).
+CREATE TABLE IF NOT EXISTS subscriptions (
+  transaction_id TEXT PRIMARY KEY,
+  original_transaction_id TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  product_id TEXT NOT NULL,
+  environment TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  revoked_at TEXT,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_subscriptions_user ON subscriptions(user_id);
+CREATE INDEX IF NOT EXISTS idx_subscriptions_original ON subscriptions(original_transaction_id);

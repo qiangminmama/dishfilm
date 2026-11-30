@@ -1,5 +1,6 @@
 import { api, uploadImage } from './client';
 import type {
+  BillingStatus,
   DishIdea,
   FridgeItem,
   FridgeScanView,
@@ -8,11 +9,29 @@ import type {
   PreviewView,
   RecognitionConfirm,
   RecognitionView,
+  RecoveredSession,
+  RecoveryCode,
   SampleResponse,
 } from './types';
 
 export const accountApi = {
   me: () => api.get<Me>('/v1/me'),
+  /** Permanently deletes the account and all its data. */
+  deleteAccount: () => api.del('/v1/me'),
+  /** Creates or rotates the one-time code used to sign in on another device. */
+  createRecoveryCode: () => api.post<RecoveryCode>('/v1/auth/recovery'),
+};
+
+export const authApi = {
+  /** Public: exchanges a recovery code for a session token on a new device. */
+  recover: (code: string) => api.postPublic<RecoveredSession>('/v1/auth/recover', { code }),
+};
+
+export const billingApi = {
+  status: () => api.get<BillingStatus>('/v1/billing/status'),
+  /** Sends the StoreKit 2 signed transaction (JWS) for server-side verification. */
+  verify: (signedTransactionInfo: string) =>
+    api.post<BillingStatus>('/v1/billing/verify', { platform: 'ios', signedTransactionInfo }),
 };
 
 export const recipeApi = {

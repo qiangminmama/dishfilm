@@ -6,6 +6,17 @@ export type ApiErrorBody = {
 
 export type Usage = { period: string; used: number; limit: number };
 
+export type BillingStatus = {
+  plan: 'free' | 'pro';
+  planExpiresAt: string | null;
+  provider: string;
+  appAccountToken: string;
+};
+
+export type RecoveryCode = { code: string; createdAt: string };
+
+export type RecoveredSession = { token: string; userId: string; recoveryCode: string };
+
 export type Me = {
   userId: string;
   plan: 'free' | 'pro';
