@@ -16,6 +16,7 @@ import type { BillingStatus, Me } from '../api/types';
 import { Button, Card, ErrorText, Pill } from '../components/ui';
 import { BILLING_SUPPORTED, PRO_PRODUCT_IDS } from '../lib/billing';
 import { messageFor } from '../lib/errors';
+import { IS_EXPO_GO } from '../lib/iap';
 import { PRIVACY_URL, TERMS_URL } from '../lib/legal';
 import { clearSession, ensureSession, saveToken } from '../lib/session';
 import { colors, radius, space } from '../lib/theme';
@@ -81,10 +82,18 @@ export default function Settings() {
   };
 
   const manage = () => {
-    deepLinkToSubscriptions({
-      skuAndroid: PRO_PRODUCT_IDS[0],
-      packageNameAndroid: 'com.dishfilm.app',
-    }).catch((e) => setError(messageFor(e)));
+    if (IS_EXPO_GO) {
+      setError('Managing a subscription needs the standalone DishFilm app, not Expo Go.');
+      return;
+    }
+    try {
+      deepLinkToSubscriptions({
+        skuAndroid: PRO_PRODUCT_IDS[0],
+        packageNameAndroid: 'com.dishfilm.app',
+      }).catch((e) => setError(messageFor(e)));
+    } catch (e) {
+      setError(messageFor(e));
+    }
   };
 
   const deleteAccount = () => {

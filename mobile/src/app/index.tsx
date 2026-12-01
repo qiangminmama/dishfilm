@@ -74,7 +74,7 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: space.xl, gap: space.lg },
+  content: { padding: space.xl, paddingBottom: space.xl, gap: space.lg },
   kicker: { color: colors.accent, fontWeight: '700', textTransform: 'uppercase', fontSize: 12, letterSpacing: 1 },
   title: { fontSize: 30, fontWeight: '700', color: colors.ink, marginBottom: space.sm },
   cardTitle: { fontSize: 18, fontWeight: '700', color: colors.ink },

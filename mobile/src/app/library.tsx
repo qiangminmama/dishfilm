@@ -33,7 +33,7 @@ export default function Library() {
       <FlatList
         data={items}
         keyExtractor={(p) => p.id}
-        contentContainerStyle={{ gap: space.md }}
+        contentContainerStyle={{ gap: space.md, paddingBottom: space.lg }}
         ListEmptyComponent={
           loading ? undefined : <Text style={styles.empty}>No saved previews yet. Save one from its preview screen.</Text>
         }

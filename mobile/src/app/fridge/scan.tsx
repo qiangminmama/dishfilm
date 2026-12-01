@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { fridgeApi } from '../../api/endpoints';
 import type { FridgeScannedItem, FridgeScanView } from '../../api/types';
-import { Button, Card, ErrorText, Screen } from '../../components/ui';
+import { Button, Card, ErrorText } from '../../components/ui';
 import { messageFor } from '../../lib/errors';
 import { pickFromCamera, pickFromLibrary, type PickedImage } from '../../lib/pickImage';
 import { colors, space } from '../../lib/theme';
@@ -16,9 +16,12 @@ export default function Scan() {
   const [scan, setScan] = useState<FridgeScanView | null>(null);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState<'library' | 'camera' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function choose(source: 'library' | 'camera') {
+    if (picking || busy) return;
+    setPicking(source);
     setError(null);
     try {
       const picked = source === 'library' ? await pickFromLibrary() : await pickFromCamera();
@@ -28,7 +31,9 @@ export default function Scan() {
         setDrafts([]);
       }
     } catch (e) {
-      setError((e as Error).message);
+      setError(messageFor(e));
+    } finally {
+      setPicking(null);
     }
   }
 
@@ -88,9 +93,26 @@ export default function Scan() {
         )}
       </Card>
 
-      <Button title="Take a photo" variant="secondary" onPress={() => choose('camera')} disabled={busy} />
-      <Button title="Choose from library" variant="secondary" onPress={() => choose('library')} disabled={busy} />
-      <Button title="Read my fridge" onPress={readFridge} disabled={!photo || busy} loading={busy && !scan} />
+      <Button
+        title={picking === 'camera' ? 'Opening camera…' : 'Take a photo'}
+        variant="secondary"
+        onPress={() => choose('camera')}
+        disabled={busy || picking !== null}
+        loading={picking === 'camera'}
+      />
+      <Button
+        title={picking === 'library' ? 'Opening photos…' : 'Choose from library'}
+        variant="secondary"
+        onPress={() => choose('library')}
+        disabled={busy || picking !== null}
+        loading={picking === 'library'}
+      />
+      <Button
+        title="Read my fridge"
+        onPress={readFridge}
+        disabled={!photo || busy || picking !== null}
+        loading={busy && !scan}
+      />
 
       <ErrorText message={error} />
 
