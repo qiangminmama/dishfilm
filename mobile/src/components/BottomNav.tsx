@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
 import { router, usePathname } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, layout, radius, space, type } from '../lib/theme';
+import { t } from '../lib/i18n';
 
 /** The three primary destinations, matching the web prototype. */
 const TABS = [
@@ -19,7 +21,8 @@ export function BottomNav() {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={styles.outer}>
+    <BlurView tint="dark" intensity={62} style={styles.outer}>
+      <View style={styles.wash} />
       <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.sm) }]}>
         {TABS.map((tab) => {
         const active = tab.href === '/' ? pathname === '/' || pathname === '/index' : pathname.startsWith(tab.href);
@@ -28,7 +31,7 @@ export function BottomNav() {
             key={tab.href}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            accessibilityLabel={tab.label}
+            accessibilityLabel={t(tab.label)}
             onPress={() => {
               if (!active) router.navigate(tab.href);
             }}
@@ -36,20 +39,25 @@ export function BottomNav() {
             <View style={[styles.iconWrap, active && styles.iconWrapActive]}>
               <Ionicons name={active ? tab.icon : tab.outline} size={21} color={active ? colors.accent : colors.muted} />
             </View>
-            <Text style={[styles.label, active && styles.labelActive]}>{tab.label}</Text>
+            <Text style={[styles.label, active && styles.labelActive]}>{t(tab.label)}</Text>
           </Pressable>
         );
       })}
       </View>
-    </View>
+    </BlurView>
   );
 }
 
 const styles = StyleSheet.create({
   outer: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.line,
-    backgroundColor: colors.bgElevated,
+    borderTopColor: colors.glassLine,
+    backgroundColor: 'rgba(11,10,9,0.35)',
+    overflow: 'hidden',
+  },
+  wash: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(16,14,12,0.46)',
   },
   bar: {
     width: '100%',

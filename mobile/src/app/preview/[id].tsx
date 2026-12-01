@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useEvent } from 'expo';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { previewApi } from '../../api/endpoints';
-import type { PreviewView } from '../../api/types';
+import type { PreviewView, StoryFrame } from '../../api/types';
 import {
   Artwork,
   Button,
@@ -22,6 +23,7 @@ import {
 } from '../../components/ui';
 import { shortDate, statusMeta } from '../../lib/art';
 import { messageFor } from '../../lib/errors';
+import { t } from '../../lib/i18n';
 import { colors, radius, space, type } from '../../lib/theme';
 
 const POLL_MS = 3000;
@@ -69,7 +71,7 @@ export default function Preview() {
 
   if (!preview) {
     return (
-      <Screen header={<TopBar title="Your film" back />} scroll>
+      <Screen header={<TopBar title={t('Your film')} back />} scroll>
         {error ? <ErrorText message={error} onRetry={load} /> : null}
         <Skeleton height={240} radiusValue={radius.lg} />
         <Skeleton height={54} width="70%" />
@@ -119,10 +121,10 @@ export default function Preview() {
   };
 
   const remove = () =>
-    Alert.alert('Delete this film?', 'The preview and its recipe will be removed from your library.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('Delete this film?'), t('The preview and its recipe will be removed from your library.'), [
+      { text: t('Cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('Delete'),
         style: 'destructive',
         onPress: () =>
           run('delete', () => previewApi.remove(id), () => router.replace('/library')),
@@ -135,14 +137,14 @@ export default function Preview() {
       header={
         <TopBar
           title={recipe.name}
-          subtitle={`Step 3 of 3 · ${shortDate(preview.createdAt)}`}
+          subtitle={t('Step 3 of 3 · {date}', { date: shortDate(preview.createdAt) })}
           back
           right={
             succeeded ? (
               <IconButton
                 name={preview.saved ? 'bookmark' : 'bookmark-outline'}
                 tone={preview.saved ? 'accent' : 'surface'}
-                label={preview.saved ? 'Remove from library' : 'Save to library'}
+                label={preview.saved ? t('Remove from library') : t('Save to library')}
                 onPress={save}
               />
             ) : undefined
@@ -153,7 +155,7 @@ export default function Preview() {
         <View style={styles.footer}>
           {active ? (
             <Button
-              title="Cancel rendering"
+              title={t('Cancel rendering')}
               variant="secondary"
               size="lg"
               icon="close-circle-outline"
@@ -163,7 +165,7 @@ export default function Preview() {
           ) : succeeded ? (
             <View style={styles.footerRow}>
               <Button
-                title={preview.saved ? 'Saved' : 'Save'}
+                title={preview.saved ? t('Saved') : t('Save')}
                 variant="secondary"
                 icon={preview.saved ? 'bookmark' : 'bookmark-outline'}
                 loading={busy === 'save'}
@@ -171,20 +173,22 @@ export default function Preview() {
                 style={styles.flex}
               />
               <Button
-                title={videoUrl ? 'Share film' : 'Share recipe'}
+                title={videoUrl ? t('Share film') : t('Share recipe')}
                 icon="share-outline"
                 onPress={share}
                 style={styles.flex}
               />
             </View>
           ) : (
-            <Button title="Back to library" variant="secondary" size="lg" onPress={() => router.replace('/library')} />
+            <Button title={t('Back to library')} variant="secondary" size="lg" onPress={() => router.replace('/library')} />
           )}
         </View>
       }>
       <View style={styles.hero}>
         {videoUrl ? (
           <VideoCard url={videoUrl} />
+        ) : succeeded && frames.length > 0 ? (
+          <StoryboardPlayer frames={frames} seed={recipe.name} />
         ) : (
           <>
             <Artwork seed={recipe.name} rounded={0} style={StyleSheet.absoluteFill} />
@@ -201,14 +205,14 @@ export default function Preview() {
                 )}
               </View>
               <Text style={styles.heroTitle}>
-                {active ? 'Rendering your film' : preview.status === 'failed' ? 'Render failed' : 'Candidate film'}
+                {active ? t('Rendering your film') : preview.status === 'failed' ? t('Render failed') : t('Candidate film')}
               </Text>
               <Text style={styles.heroSub}>
                 {active
-                  ? 'Storyboard first, then the video. You can leave this screen.'
+                  ? t('Storyboard first, then the video. You can leave this screen.')
                   : succeeded
-                    ? 'Your preview is ready. Save it to keep it in the library.'
-                    : 'This preview did not finish.'}
+                    ? t('Your preview is ready. Save it to keep it in the library.')
+                    : t('This preview did not finish.')}
               </Text>
             </View>
           </>
@@ -221,14 +225,14 @@ export default function Preview() {
       {active ? (
         <Card style={styles.progressCard}>
           <View style={styles.progressTop}>
-            <Text style={styles.cardTitle}>In the studio</Text>
+            <Text style={styles.cardTitle}>{t('In the studio')}</Text>
             <Text style={styles.progressValue}>{preview.progress}%</Text>
           </View>
           <ProgressBar value={preview.progress} height={8} />
           <Text style={styles.cardCaption}>
             {preview.status === 'queued'
-              ? 'Queued behind other renders. We will start as soon as a slot opens.'
-              : 'Writing scenes, shots and narration. This usually finishes in a minute or two.'}
+              ? t('Queued behind other renders. We will start as soon as a slot opens.')
+              : t('Writing scenes, shots and narration. This usually finishes in a minute or two.')}
           </Text>
         </Card>
       ) : null}
@@ -237,25 +241,30 @@ export default function Preview() {
         <Card style={styles.failureCard}>
           <View style={styles.failureRow}>
             <Ionicons name="alert-circle" size={20} color={colors.bad} />
-            <Text style={styles.failureTitle}>Preview could not be made</Text>
+            <Text style={styles.failureTitle}>{t('Preview could not be made')}</Text>
           </View>
           <Text style={styles.cardCaption}>
-            {preview.error ?? 'Something went wrong while rendering. Your monthly allowance was refunded.'}
+            {preview.error ?? t('Something went wrong while rendering. Your monthly allowance was refunded.')}
           </Text>
         </Card>
       ) : null}
 
       {preview.status === 'cancelled' ? (
         <Card style={styles.progressCard}>
-          <Text style={styles.cardTitle}>Rendering cancelled</Text>
-          <Text style={styles.cardCaption}>Your monthly preview allowance was refunded. You can start again any time.</Text>
+          <Text style={styles.cardTitle}>{t('Rendering cancelled')}</Text>
+          <Text style={styles.cardCaption}>
+            {t('Your monthly preview allowance was refunded. You can start again any time.')}
+          </Text>
         </Card>
       ) : null}
 
       {preview.result?.note ? (
         <Card style={styles.noteCard}>
           <Ionicons name="information-circle-outline" size={18} color={colors.gold} />
-          <Text style={styles.cardCaption}>{preview.result.note}</Text>
+          <View style={styles.flex}>
+            <Text style={styles.noteTitle}>{t('Storyboard mode')}</Text>
+            <Text style={styles.cardCaption}>{t(preview.result.note)}</Text>
+          </View>
         </Card>
       ) : null}
 
@@ -266,7 +275,11 @@ export default function Preview() {
             {recipe.name}
           </Text>
           <Text style={styles.cardCaption}>
-            {recipe.servings} servings · {recipe.unit} · {recipe.ingredients.length} ingredients
+            {t('{servings} servings · {unit} · {count} ingredients', {
+              servings: recipe.servings,
+              unit: recipe.unit,
+              count: recipe.ingredients.length,
+            })}
           </Text>
         </View>
       </View>
@@ -274,23 +287,26 @@ export default function Preview() {
       {recipe.nutrition ? (
         <Card style={styles.nutrition}>
           <View style={styles.statRow}>
-            <Stat value={Math.round(recipe.nutrition.kcal)} unit="kcal" label="Energy" />
+            <Stat value={Math.round(recipe.nutrition.kcal)} unit="kcal" label={t('Energy')} />
             <View style={styles.statDivider} />
-            <Stat value={Math.round(recipe.nutrition.proteinG)} unit="g" label="Protein" />
+            <Stat value={Math.round(recipe.nutrition.proteinG)} unit="g" label={t('Protein')} />
             <View style={styles.statDivider} />
-            <Stat value={Math.round(recipe.nutrition.fatG)} unit="g" label="Fat" />
+            <Stat value={Math.round(recipe.nutrition.fatG)} unit="g" label={t('Fat')} />
             <View style={styles.statDivider} />
-            <Stat value={Math.round(recipe.nutrition.carbsG)} unit="g" label="Carbs" />
+            <Stat value={Math.round(recipe.nutrition.carbsG)} unit="g" label={t('Carbs')} />
           </View>
-          <Text style={styles.cardCaption}>Estimated per serving, not a lab measurement.</Text>
+          <Text style={styles.cardCaption}>{t('Estimated per serving, not a lab measurement.')}</Text>
         </Card>
       ) : null}
 
       {frames.length > 0 ? (
         <>
           <SectionHeader
-            title="Storyboard"
-            caption={`${frames.length} scenes · about ${Math.max(1, Math.round(totalSeconds / 60))} min`}
+            title={t('Storyboard')}
+            caption={t('{scenes} scenes · about {minutes} min', {
+              scenes: frames.length,
+              minutes: Math.max(1, Math.round(totalSeconds / 60)),
+            })}
           />
           <Card style={styles.timeline}>
             {frames.map((frame, index) => (
@@ -314,7 +330,7 @@ export default function Preview() {
         </>
       ) : null}
 
-      <SectionHeader title="Ingredients" caption={recipe.unit} />
+      <SectionHeader title={t('Ingredients')} caption={recipe.unit} />
       <Card style={styles.card}>
         {recipe.ingredients.map((ingredient, index) => (
           <View key={`${ingredient.name}-${index}`} style={styles.ingredientRow}>
@@ -332,7 +348,7 @@ export default function Preview() {
 
       {recipe.steps.length > 0 ? (
         <>
-          <SectionHeader title="Method" caption={`${recipe.steps.length} steps`} />
+          <SectionHeader title={t('Method')} caption={t('{n} steps', { n: recipe.steps.length })} />
           <Card style={styles.card}>
             {recipe.steps.map((step, index) => (
               <View key={`${step.title}-${index}`} style={styles.stepRow}>
@@ -357,25 +373,117 @@ export default function Preview() {
         accessibilityRole="button"
         style={({ pressed }) => [styles.deleteRow, pressed && { opacity: 0.6 }]}>
         <Ionicons name="trash-outline" size={17} color={colors.bad} />
-        <Text style={styles.deleteText}>{busy === 'delete' ? 'Deleting…' : 'Delete this film'}</Text>
+        <Text style={styles.deleteText}>{busy === 'delete' ? t('Deleting…') : t('Delete this film')}</Text>
       </Pressable>
     </Screen>
   );
 }
 
-function VideoCard({ url }: { url: string }) {
-  const player = useVideoPlayer(url, (instance) => {
-    instance.loop = true;
-  });
+function StoryboardPlayer({ frames, seed }: { frames: StoryFrame[]; seed: string }) {
+  const [index, setIndex] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const [progress, setProgress] = useState(0);
+  const frame = frames[index];
+
+  useEffect(() => {
+    if (!playing || !frame) return;
+    const duration = Math.max(2, frame.durationSec) * 1000;
+    const started = Date.now();
+    const timer = setInterval(() => {
+      const ratio = (Date.now() - started) / duration;
+      if (ratio >= 1) {
+        setIndex((current) => (current + 1) % frames.length);
+        setProgress(0);
+      } else {
+        setProgress(ratio);
+      }
+    }, 100);
+    return () => clearInterval(timer);
+  }, [playing, index, frame, frames.length]);
+
+  if (!frame) return null;
 
   return (
-    <VideoView
-      player={player}
-      style={StyleSheet.absoluteFill}
-      contentFit="cover"
-      nativeControls
-      fullscreenOptions={{ enable: true }}
-    />
+    <Pressable
+      onPress={() => setPlaying((value) => !value)}
+      accessibilityRole="button"
+      accessibilityLabel={playing ? t('Pause preview') : t('Play preview')}
+      style={StyleSheet.absoluteFill}>
+      <Artwork seed={`${seed}-${frame.index}`} rounded={0} showEmoji={false} style={StyleSheet.absoluteFill} />
+      <LinearGradient
+        colors={['rgba(7,6,5,0.05)', 'rgba(7,6,5,0.5)', 'rgba(7,6,5,0.9)']}
+        locations={[0, 0.55, 1]}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={styles.playerTop}>
+        <View style={styles.playerBadge}>
+          <Ionicons name={playing ? 'film' : 'pause'} size={12} color={colors.white} />
+          <Text style={styles.playerBadgeText}>{t('Storyboard preview')}</Text>
+        </View>
+      </View>
+      <View style={styles.playerBottom}>
+        <Text style={styles.playerCaption} numberOfLines={2}>
+          {frame.caption}
+        </Text>
+        <Text style={styles.playerDetail} numberOfLines={2}>
+          {frame.detail}
+        </Text>
+        <View style={styles.playerControls}>
+          <Ionicons name={playing ? 'pause' : 'play'} size={16} color={colors.white} />
+          <View style={styles.playerTrack}>
+            <View style={[styles.playerFill, { width: `${Math.round(progress * 100)}%` }]} />
+          </View>
+          <Text style={styles.playerTime}>
+            {index + 1}/{frames.length}
+          </Text>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+function VideoCard({ url }: { url: string }) {
+  const source = useMemo(() => ({ uri: url, useCaching: true }), [url]);
+  const player = useVideoPlayer(source, (instance) => {
+    instance.loop = true;
+    instance.play();
+  });
+  const { status } = useEvent(player, 'statusChange', { status: player.status });
+  const [ready, setReady] = useState(false);
+  const failed = status === 'error';
+
+  const retry = () => {
+    setReady(false);
+    player.replaceAsync(source).then(() => player.play()).catch(() => {});
+  };
+
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <VideoView
+        player={player}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        nativeControls
+        fullscreenOptions={{ enable: true }}
+        onFirstFrameRender={() => setReady(true)}
+      />
+      {!ready && !failed ? (
+        <View style={styles.videoOverlay}>
+          <ActivityIndicator color={colors.white} />
+          <Text style={styles.videoHint}>{t('Loading video…')}</Text>
+        </View>
+      ) : null}
+      {failed ? (
+        <View style={styles.videoOverlay}>
+          <Ionicons name="videocam-off-outline" size={26} color={colors.white} />
+          <Text style={styles.videoTitle}>{t('Video could not play')}</Text>
+          <Text style={styles.videoHint}>{t('Check your connection and try again.')}</Text>
+          <Pressable onPress={retry} accessibilityRole="button" style={styles.videoRetry}>
+            <Text style={styles.videoRetryText}>{t('Try again')}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -407,6 +515,52 @@ const styles = StyleSheet.create({
   heroTitle: { ...type.heading, color: colors.white, textAlign: 'center' },
   heroSub: { ...type.small, color: colors.inkDim, textAlign: 'center', maxWidth: 290 },
   heroStatus: { position: 'absolute', top: space.md, left: space.md },
+  playerTop: { position: 'absolute', top: space.md, right: space.md },
+  playerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(11,10,9,0.55)',
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(248,243,236,0.24)',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+  },
+  playerBadgeText: { ...type.tiny, color: colors.white },
+  playerBottom: { position: 'absolute', left: space.lg, right: space.lg, bottom: space.md, gap: 3 },
+  playerCaption: { ...type.heading, color: colors.white },
+  playerDetail: { ...type.tiny, color: colors.inkDim, lineHeight: 16 },
+  playerControls: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.sm },
+  playerTrack: {
+    flex: 1,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: 'rgba(248,243,236,0.22)',
+    overflow: 'hidden',
+  },
+  playerFill: { height: 3, borderRadius: 2, backgroundColor: colors.accent },
+  playerTime: { ...type.tiny, color: colors.inkDim },
+  videoOverlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    padding: space.xl,
+    backgroundColor: 'rgba(7,6,5,0.6)',
+  },
+  videoTitle: { ...type.bodyStrong, color: colors.white, textAlign: 'center' },
+  videoHint: { ...type.small, color: colors.inkDim, textAlign: 'center' },
+  videoRetry: {
+    marginTop: space.xs,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.lg,
+    paddingVertical: 7,
+    backgroundColor: 'rgba(248,243,236,0.14)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(248,243,236,0.3)',
+  },
+  videoRetryText: { ...type.smallStrong, color: colors.white },
   progressCard: { gap: space.md },
   progressTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   progressValue: { ...type.subheading, color: colors.accent },
@@ -416,6 +570,7 @@ const styles = StyleSheet.create({
   failureRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   failureTitle: { ...type.bodyStrong, color: colors.bad },
   noteCard: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  noteTitle: { ...type.smallStrong, color: colors.gold, marginBottom: 2 },
   recipeHero: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   recipeTitle: { ...type.title, color: colors.ink },
   nutrition: { gap: space.md },

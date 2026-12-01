@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import type { ProductSubscription } from 'expo-iap';
+import { t } from './i18n';
 
 const DEFAULT_PRODUCT_IDS = ['com.dishfilm.pro.monthly', 'com.dishfilm.pro.yearly'];
 
@@ -29,8 +30,8 @@ export function productPeriod(product: ProductSubscription): string {
     const unit = product.subscriptionPeriodUnitIOS;
     const count = product.subscriptionPeriodNumberIOS ?? '1';
     if (unit && unit !== 'empty') {
-      return `${count} ${unit}${count === '1' ? '' : 's'}`;
+      return t(`${count} ${unit.toLowerCase()}${count === '1' ? '' : 's'}`);
     }
   }
-  return FALLBACK_PRODUCTS[product.id]?.period ?? 'subscription period';
+  return t(FALLBACK_PRODUCTS[product.id]?.period ?? 'subscription period');
 }

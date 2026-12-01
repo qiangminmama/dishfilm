@@ -19,7 +19,8 @@ import {
 } from '../components/ui';
 import { heroImage, shortDate, statusMeta } from '../lib/art';
 import { BILLING_SUPPORTED } from '../lib/billing';
-import { colors, gradients, radius, shadow, space, type } from '../lib/theme';
+import { t } from '../lib/i18n';
+import { colors, radius, shadow, space, type } from '../lib/theme';
 
 export default function Home() {
   const [me, setMe] = useState<Me | null>(null);
@@ -57,25 +58,25 @@ export default function Home() {
           <Pressable
             onPress={() => router.push('/settings')}
             accessibilityRole="button"
-            accessibilityLabel="Open profile"
+            accessibilityLabel={t('Open profile')}
             style={({ pressed }) => [styles.planPill, pressed && { opacity: 0.7 }]}>
             <Ionicons
               name={me?.plan === 'pro' ? 'sparkles' : 'person-outline'}
               size={12}
               color={me?.plan === 'pro' ? colors.gold : colors.inkDim}
             />
-            <Text style={styles.planPillText}>{me?.plan === 'pro' ? 'Pro' : 'Free plan'}</Text>
+            <Text style={styles.planPillText}>{me?.plan === 'pro' ? t('Pro') : t('Free plan')}</Text>
           </Pressable>
         </View>
 
         <View style={styles.heroCopy}>
-          <Text style={styles.heroKicker}>Photo · recipe · film</Text>
-          <Text style={styles.heroTitle}>What are we cooking?</Text>
+          <Text style={styles.heroKicker}>{t('Photo · recipe · film')}</Text>
+          <Text style={styles.heroTitle}>{t('What are we cooking?')}</Text>
           <Text style={styles.heroBody}>
-            Snap one photo. DishFilm writes the recipe, counts the nutrition and renders a short food film.
+            {t('Snap one photo. DishFilm writes the recipe, counts the nutrition and renders a short food film.')}
           </Text>
           <Button
-            title="Start with a photo"
+            title={t('Start with a photo')}
             size="lg"
             icon="camera"
             onPress={() => router.push('/analyse')}
@@ -87,14 +88,14 @@ export default function Home() {
       <View style={styles.toolRow}>
         <ToolCard
           icon="snow-outline"
-          title="My fridge"
-          caption="Track what you have"
+          title={t('My fridge')}
+          caption={t('Track what you have')}
           onPress={() => router.push('/fridge')}
         />
         <ToolCard
           icon="albums-outline"
-          title="Saved films"
-          caption={saved > 0 ? `${saved} kept` : 'Nothing saved yet'}
+          title={t('Saved films')}
+          caption={saved > 0 ? t('{n} kept', { n: saved }) : t('Nothing saved yet')}
           onPress={() => router.push('/library')}
         />
       </View>
@@ -102,11 +103,11 @@ export default function Home() {
       <Card style={styles.planCard}>
         <View style={styles.planTop}>
           <View style={styles.flex}>
-            <Text style={styles.cardKicker}>This month</Text>
-            <Text style={styles.cardTitle}>{me?.plan === 'pro' ? 'DishFilm Pro' : 'Free plan'}</Text>
+            <Text style={styles.cardKicker}>{t('This month')}</Text>
+            <Text style={styles.cardTitle}>{me?.plan === 'pro' ? t('DishFilm Pro') : t('Free plan')}</Text>
           </View>
           <Pill
-            text={me?.plan === 'pro' ? 'Pro' : 'Free'}
+            text={me?.plan === 'pro' ? t('Pro') : t('Free')}
             tone={me?.plan === 'pro' ? 'good' : 'neutral'}
             icon={me?.plan === 'pro' ? 'sparkles' : undefined}
           />
@@ -114,10 +115,10 @@ export default function Home() {
 
         {me ? (
           <View style={styles.meters}>
-            <UsageMeter icon="videocam-outline" label="Video previews" used={me.previews.used} limit={me.previews.limit} />
+            <UsageMeter icon="videocam-outline" label={t('Video previews')} used={me.previews.used} limit={me.previews.limit} />
             <UsageMeter
               icon="scan-outline"
-              label="Photo analyses"
+              label={t('Photo analyses')}
               used={me.recognitions.used}
               limit={me.recognitions.limit}
             />
@@ -133,21 +134,21 @@ export default function Home() {
 
         {BILLING_SUPPORTED ? (
           <Button
-            title={me?.plan === 'pro' ? 'Manage subscription' : 'Unlock more with Pro'}
+            title={me?.plan === 'pro' ? t('Manage subscription') : t('Unlock more with Pro')}
             variant={me?.plan === 'pro' ? 'secondary' : 'primary'}
             icon={me?.plan === 'pro' ? 'settings-outline' : 'sparkles'}
             size="sm"
             onPress={() => router.push(me?.plan === 'pro' ? '/settings' : '/paywall')}
           />
         ) : (
-          <Text style={styles.fine}>Pro subscriptions are available in the iOS app.</Text>
+          <Text style={styles.fine}>{t('Pro subscriptions are available in the iOS app.')}</Text>
         )}
       </Card>
 
       <SectionHeader
-        title="Recent films"
-        caption={recent.length > 0 ? 'Pick up where you left off' : undefined}
-        action="Library"
+        title={t('Recent films')}
+        caption={recent.length > 0 ? t('Pick up where you left off') : undefined}
+        action={t('Library')}
         onAction={() => router.push('/library')}
       />
 
@@ -162,8 +163,10 @@ export default function Home() {
             <Ionicons name="film-outline" size={22} color={colors.accent} />
           </View>
           <View style={styles.flex}>
-            <Text style={styles.emptyTitle}>Your first film starts with one photo</Text>
-            <Text style={styles.emptyBody}>Dinner, leftovers, a fridge raid — we will make it look cinematic.</Text>
+            <Text style={styles.emptyTitle}>{t('Your first film starts with one photo')}</Text>
+            <Text style={styles.emptyBody}>
+              {t('Dinner, leftovers, a fridge raid — we will make it look cinematic.')}
+            </Text>
           </View>
         </Card>
       ) : (
@@ -183,7 +186,7 @@ export default function Home() {
         accessibilityRole="button"
         style={({ pressed }) => [styles.fridgeStrip, pressed && { opacity: 0.85 }]}>
         <LinearGradient
-          colors={[...gradients.surface]}
+          colors={['rgba(52,43,35,0.74)', 'rgba(22,18,15,0.62)']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={StyleSheet.absoluteFill}
@@ -192,8 +195,8 @@ export default function Home() {
           <Ionicons name="snow" size={20} color={colors.sage} />
         </View>
         <View style={styles.flex}>
-          <Text style={styles.fridgeTitle}>What is in the fridge?</Text>
-          <Text style={styles.fridgeBody}>Scan a shelf and get ideas for tonight.</Text>
+          <Text style={styles.fridgeTitle}>{t('What is in the fridge?')}</Text>
+          <Text style={styles.fridgeBody}>{t('Scan a shelf and get ideas for tonight.')}</Text>
         </View>
         <Ionicons name="arrow-forward" size={18} color={colors.inkDim} />
       </Pressable>
@@ -302,10 +305,10 @@ const styles = StyleSheet.create({
   toolRow: { flexDirection: 'row', gap: space.md },
   tool: {
     flex: 1,
-    backgroundColor: colors.card,
+    backgroundColor: colors.glass,
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
+    borderColor: colors.glassLine,
     padding: space.lg,
     gap: 4,
     ...shadow.card,

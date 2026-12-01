@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BottomNav, TAB_ROUTES } from '../components/BottomNav';
 import { Welcome } from '../components/Welcome';
 import { ensureSession } from '../lib/session';
+import { loadLanguage, t } from '../lib/i18n';
 import { colors, radius, space, type } from '../lib/theme';
 
 const WELCOME_KEY = 'dishfilm.welcome.v1';
@@ -19,7 +20,7 @@ export default function RootLayout() {
   const pathname = usePathname();
 
   const start = useCallback(() => {
-    Promise.all([ensureSession(), SecureStore.getItemAsync(WELCOME_KEY)])
+    Promise.all([ensureSession(), SecureStore.getItemAsync(WELCOME_KEY), loadLanguage()])
       .then(([, flag]) => {
         setWelcomeDone(flag === '1');
         setReady(true);
@@ -48,13 +49,15 @@ export default function RootLayout() {
         <View style={styles.brandMark}>
           <Ionicons name="flame" size={26} color={colors.accent} />
         </View>
-        <Text style={styles.title}>Cannot reach DishFilm</Text>
+        <Text style={styles.title}>{t('Cannot reach DishFilm')}</Text>
         <Text style={styles.body}>{error}</Text>
         <Text style={styles.hint}>
-          Check that you are online, then try again. If you are on a VPN or a public Wi-Fi login page, turn it off first.
+          {t(
+            'Check that you are online, then try again. If you are on a VPN or a public Wi-Fi login page, turn it off first.',
+          )}
         </Text>
         <Pressable style={styles.button} onPress={retry} accessibilityRole="button">
-          <Text style={styles.buttonText}>Try again</Text>
+          <Text style={styles.buttonText}>{t('Try again')}</Text>
         </Pressable>
       </View>
     );
@@ -68,7 +71,7 @@ export default function RootLayout() {
           <Ionicons name="flame" size={26} color={colors.accent} />
         </View>
         <ActivityIndicator color={colors.accent} />
-        <Text style={styles.body}>Waking up the studio…</Text>
+        <Text style={styles.body}>{t('Waking up the studio…')}</Text>
       </View>
     );
   }

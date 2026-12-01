@@ -17,6 +17,7 @@ import type { BillingStatus } from '../api/types';
 import { Button, Card, ErrorText, Pill, Screen, TopBar } from './ui';
 import { BILLING_SUPPORTED, PRO_PRODUCT_IDS, productPeriod, productTitle } from '../lib/billing';
 import { messageFor } from '../lib/errors';
+import { t } from '../lib/i18n';
 import { PRIVACY_URL, TERMS_URL } from '../lib/legal';
 import { colors, gradients, radius, space, type } from '../lib/theme';
 
@@ -50,7 +51,7 @@ export default function NativePaywall() {
     async (purchase: Purchase) => {
       const signedTransaction = purchase.purchaseToken;
       if (!signedTransaction) {
-        throw new Error('The App Store did not return a signed transaction. Please try again.');
+        throw new Error(t('The App Store did not return a signed transaction. Please try again.'));
       }
       await billingApi.verify(signedTransaction);
       await finishTransaction({ purchase, isConsumable: false });
@@ -63,7 +64,7 @@ export default function NativePaywall() {
     onPurchaseSuccess: (purchase) => {
       setBusy('verifying');
       verifyAndFinish(purchase)
-        .then(() => Alert.alert('You are on Pro', 'Your subscription is active. Enjoy the higher limits.'))
+        .then(() => Alert.alert(t('You are on Pro'), t('Your subscription is active. Enjoy the higher limits.')))
         .catch((e) => setError(messageFor(e)))
         .finally(() => setBusy(null));
     },
@@ -111,7 +112,7 @@ export default function NativePaywall() {
 
   const buy = async (product: ProductSubscription) => {
     if (!status) {
-      setError('Your account is still loading. Please try again in a moment.');
+      setError(t('Your account is still loading. Please try again in a moment.'));
       return;
     }
     setError(null);
@@ -137,15 +138,17 @@ export default function NativePaywall() {
       const owned = purchases.filter((purchase) => PRO_PRODUCT_IDS.includes(purchase.productId));
       if (owned.length === 0) {
         Alert.alert(
-          'No purchases found',
-          'This Apple ID has no active DishFilm Pro subscription. If you subscribed with another Apple ID, sign in to that Apple ID in the App Store.',
+          t('No purchases found'),
+          t(
+            'This Apple ID has no active DishFilm Pro subscription. If you subscribed with another Apple ID, sign in to that Apple ID in the App Store.',
+          ),
         );
         return;
       }
       for (const purchase of owned) {
         await verifyAndFinish(purchase);
       }
-      Alert.alert('Purchases restored', 'Your DishFilm Pro subscription is now active on this account.');
+      Alert.alert(t('Purchases restored'), t('Your DishFilm Pro subscription is now active on this account.'));
     } catch (e) {
       setError(messageFor(e));
     } finally {
@@ -161,20 +164,21 @@ export default function NativePaywall() {
   };
 
   const open = (url: string) => {
-    Linking.openURL(url).catch(() => setError('Could not open that link.'));
+    Linking.openURL(url).catch(() => setError(t('Could not open that link.')));
   };
 
   if (!BILLING_SUPPORTED) {
     return (
-      <Screen header={<TopBar title="DishFilm Pro" back />} scroll>
+      <Screen header={<TopBar title={t('DishFilm Pro')} back />} scroll>
         <Card style={styles.card}>
-          <Text style={styles.cardTitle}>Subscriptions are on iOS only</Text>
+          <Text style={styles.cardTitle}>{t('Subscriptions are on iOS only')}</Text>
           <Text style={styles.body}>
-            In-app subscriptions are currently available in the iOS app. On Android you can keep using the free plan
-            and every feature works with the free monthly limits.
+            {t(
+              'In-app subscriptions are currently available in the iOS app. On Android you can keep using the free plan and every feature works with the free monthly limits.',
+            )}
           </Text>
         </Card>
-        <Button title="Back" variant="secondary" onPress={() => router.back()} />
+        <Button title={t('Back')} variant="secondary" onPress={() => router.back()} />
       </Screen>
     );
   }
@@ -184,11 +188,17 @@ export default function NativePaywall() {
   return (
     <Screen
       scroll
-      header={<TopBar title="DishFilm Pro" subtitle={pro ? 'Subscription active' : 'Unlock the full studio'} back />}
+      header={
+        <TopBar
+          title={t('DishFilm Pro')}
+          subtitle={pro ? t('Subscription active') : t('Unlock the full studio')}
+          back
+        />
+      }
       footer={
         pro ? undefined : (
           <Button
-            title={busy === 'restore' ? 'Restoring…' : 'Restore purchases'}
+            title={busy === 'restore' ? t('Restoring…') : t('Restore purchases')}
             variant="secondary"
             icon="refresh-outline"
             loading={busy === 'restore'}
@@ -210,14 +220,14 @@ export default function NativePaywall() {
             <Ionicons name={pro ? 'checkmark' : 'sparkles'} size={22} color="#1A0E09" />
           </View>
           <View style={styles.heroBadge}>
-            <Text style={styles.heroBadgeText}>{pro ? 'Subscription active' : 'DishFilm Pro'}</Text>
+            <Text style={styles.heroBadgeText}>{pro ? t('Subscription active') : t('DishFilm Pro')}</Text>
           </View>
         </View>
-        <Text style={styles.heroTitle}>{pro ? 'You are on Pro.' : 'Cook more. Render more.'}</Text>
+        <Text style={styles.heroTitle}>{pro ? t('You are on Pro.') : t('Cook more. Render more.')}</Text>
         <Text style={styles.heroBody}>
           {pro
-            ? 'Higher monthly limits are live on this account. Thank you for supporting the studio.'
-            : 'Everything in DishFilm, with room to experiment every single month.'}
+            ? t('Higher monthly limits are live on this account. Thank you for supporting the studio.')
+            : t('Everything in DishFilm, with room to experiment every single month.')}
         </Text>
       </View>
 
@@ -226,7 +236,7 @@ export default function NativePaywall() {
           <View key={benefit.label} style={styles.benefit}>
             <Ionicons name={benefit.icon} size={17} color={colors.accent} />
             <Text style={styles.benefitValue}>{benefit.value}</Text>
-            <Text style={styles.benefitLabel}>{benefit.label}</Text>
+            <Text style={styles.benefitLabel}>{t(benefit.label)}</Text>
           </View>
         ))}
       </View>
@@ -237,16 +247,18 @@ export default function NativePaywall() {
         <Card style={styles.card}>
           <View style={styles.row}>
             <View style={styles.flex}>
-              <Text style={styles.cardTitle}>Subscription active</Text>
+              <Text style={styles.cardTitle}>{t('Subscription active')}</Text>
               <Text style={styles.body}>
-                {status?.planExpiresAt ? `Renews or expires on ${formatDate(status.planExpiresAt)}.` : 'Your Pro plan is active.'}
+                {status?.planExpiresAt
+                  ? t('Renews or expires on {date}.', { date: formatDate(status.planExpiresAt) })
+                  : t('Your Pro plan is active.')}
               </Text>
             </View>
-            <Pill text="Pro" tone="good" icon="sparkles" />
+            <Pill text={t('Pro')} tone="good" icon="sparkles" />
           </View>
-          <Button title="Manage subscription" icon="settings-outline" onPress={manage} />
+          <Button title={t('Manage subscription')} icon="settings-outline" onPress={manage} />
           <Button
-            title={busy === 'restore' ? 'Restoring…' : 'Restore purchases'}
+            title={busy === 'restore' ? t('Restoring…') : t('Restore purchases')}
             variant="secondary"
             icon="refresh-outline"
             loading={busy === 'restore'}
@@ -259,7 +271,7 @@ export default function NativePaywall() {
           {loadingProducts ? (
             <Card style={styles.loadingCard}>
               <ActivityIndicator color={colors.accent} />
-              <Text style={styles.body}>Loading App Store prices…</Text>
+              <Text style={styles.body}>{t('Loading App Store prices…')}</Text>
             </Card>
           ) : null}
 
@@ -272,7 +284,7 @@ export default function NativePaywall() {
                 style={[styles.productCard, recommended && styles.productRecommended]}>
                 {recommended ? (
                   <View style={styles.recommendedBadge}>
-                    <Text style={styles.recommendedText}>BEST VALUE</Text>
+                    <Text style={styles.recommendedText}>{t('BEST VALUE')}</Text>
                   </View>
                 ) : null}
                 <View style={styles.productTop}>
@@ -286,10 +298,15 @@ export default function NativePaywall() {
                   </View>
                 </View>
                 <Text style={styles.body}>
-                  {product.description || 'Unlock higher monthly limits for previews, photo analyses and fridge scans.'}
+                  {product.description ||
+                    t('Unlock higher monthly limits for previews, photo analyses and fridge scans.')}
                 </Text>
                 <Button
-                  title={busy === product.id ? 'Opening App Store…' : `Continue for ${product.displayPrice}`}
+                  title={
+                    busy === product.id
+                      ? t('Opening App Store…')
+                      : t('Continue for {price}', { price: product.displayPrice })
+                  }
                   icon="logo-apple"
                   loading={busy === product.id}
                   disabled={busy !== null}
@@ -301,32 +318,33 @@ export default function NativePaywall() {
 
           {!loadingProducts && subscriptions.length === 0 ? (
             <Card style={styles.card}>
-              <Text style={styles.cardTitle}>Prices unavailable</Text>
+              <Text style={styles.cardTitle}>{t('Prices unavailable')}</Text>
               <Text style={styles.body}>
-                The App Store did not return the subscription products. Check your connection and try again, or use
-                Restore purchases if you already subscribed.
+                {t(
+                  'The App Store did not return the subscription products. Check your connection and try again, or use Restore purchases if you already subscribed.',
+                )}
               </Text>
-              <Button title="Try again" variant="secondary" icon="refresh-outline" onPress={reloadProducts} />
+              <Button title={t('Try again')} variant="secondary" icon="refresh-outline" onPress={reloadProducts} />
             </Card>
           ) : null}
         </>
       )}
 
       <Text style={styles.legal}>
-        Payment is charged to your Apple ID account at confirmation of purchase. The subscription renews
-        automatically unless cancelled at least 24 hours before the end of the current period. Manage or cancel any
-        time in Settings &gt; Apple ID &gt; Subscriptions. Prices are shown in your local currency by the App Store.
+        {t(
+          'Payment is charged to your Apple ID account at confirmation of purchase. The subscription renews automatically unless cancelled at least 24 hours before the end of the current period. Manage or cancel any time in Settings > Apple ID > Subscriptions. Prices are shown in your local currency by the App Store.',
+        )}
       </Text>
 
       <View style={styles.links}>
         <Pressable onPress={() => open(TERMS_URL)} accessibilityRole="link" hitSlop={8}>
-          <Text style={styles.link}>Terms of Use</Text>
+          <Text style={styles.link}>{t('Terms of Use')}</Text>
         </Pressable>
         <Pressable onPress={() => open(PRIVACY_URL)} accessibilityRole="link" hitSlop={8}>
-          <Text style={styles.link}>Privacy Policy</Text>
+          <Text style={styles.link}>{t('Privacy Policy')}</Text>
         </Pressable>
         <Pressable onPress={manage} accessibilityRole="link" hitSlop={8}>
-          <Text style={styles.link}>Manage subscription</Text>
+          <Text style={styles.link}>{t('Manage subscription')}</Text>
         </Pressable>
       </View>
     </Screen>

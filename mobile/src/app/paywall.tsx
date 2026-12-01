@@ -8,6 +8,7 @@ import type { BillingStatus } from '../api/types';
 import { Button, Card, Screen, TopBar } from '../components/ui';
 import NativePaywall from '../components/NativePaywall';
 import { IS_EXPO_GO } from '../lib/iap';
+import { t } from '../lib/i18n';
 import { colors, gradients, radius, space, type } from '../lib/theme';
 
 /**
@@ -36,7 +37,7 @@ function ExpoGoPaywall() {
   );
 
   return (
-    <Screen scroll header={<TopBar title="DishFilm Pro" back />}>
+    <Screen scroll header={<TopBar title={t('DishFilm Pro')} back />}>
       <View style={styles.hero}>
         <LinearGradient
           colors={[...gradients.emberDeep]}
@@ -48,39 +49,45 @@ function ExpoGoPaywall() {
         <View style={styles.heroIcon}>
           <Ionicons name="sparkles" size={24} color="#1A0E09" />
         </View>
-        <Text style={styles.heroKicker}>Preview mode</Text>
-        <Text style={styles.heroTitle}>Look around Free.</Text>
+        <Text style={styles.heroKicker}>{t('Preview mode')}</Text>
+        <Text style={styles.heroTitle}>{t('Look around Free.')}</Text>
         <Text style={styles.heroBody}>
-          You are running the app inside Expo Go, which cannot open App Store purchases. Every other feature works
-          normally on the free plan.
+          {t(
+            'You are running the app inside Expo Go, which cannot open App Store purchases. Every other feature works normally on the free plan.',
+          )}
         </Text>
         <View style={styles.heroBadge}>
-          <Text style={styles.heroBadgeText}>{status ? `Plan: ${status.plan.toUpperCase()}` : 'Checking plan…'}</Text>
+          <Text style={styles.heroBadgeText}>
+            {status
+              ? t('Plan: {plan}', { plan: status.plan === 'pro' ? t('Pro') : t('Free') })
+              : t('Checking plan…')}
+          </Text>
         </View>
       </View>
 
       <Card style={styles.card}>
-        <Text style={styles.cardTitle}>What Pro unlocks</Text>
+        <Text style={styles.cardTitle}>{t('What Pro unlocks')}</Text>
         {PRO_FEATURES.map((feature) => (
           <View key={feature.label} style={styles.feature}>
             <View style={styles.featureIcon}>
               <Ionicons name={feature.icon} size={17} color={colors.accent} />
             </View>
             <Text style={styles.featureValue}>{feature.value}</Text>
-            <Text style={styles.featureLabel}>{feature.label}</Text>
+            <Text style={styles.featureLabel}>{t(feature.label)}</Text>
           </View>
         ))}
       </Card>
 
       <Card style={styles.card}>
-        <Text style={styles.cardTitle}>Why can&apos;t I subscribe here?</Text>
+        <Text style={styles.cardTitle}>{t("Why can't I subscribe here?")}</Text>
         <Text style={styles.body}>
-          In-app purchases need DishFilm&apos;s own iOS build. Install the standalone build to buy, restore or manage a
-          subscription. Any subscription you buy there also applies here.
+          {t(
+            'In-app purchases need DishFilm\u2019s own iOS build. Install the standalone build to buy, restore or manage a subscription. Any subscription you buy there also applies here.',
+          )}
         </Text>
       </Card>
 
-      <Button title="Back" variant="secondary" onPress={() => router.back()} />
+      <Button title={t('Back')} variant="secondary" onPress={() => router.back()} />
     </Screen>
   );
 }

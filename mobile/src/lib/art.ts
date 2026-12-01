@@ -1,4 +1,5 @@
 import { gradients } from './theme';
+import { locale, t } from './i18n';
 
 /** Stable substring hash so a dish always gets the same artwork. */
 function hash(seed: string): number {
@@ -94,26 +95,26 @@ export function shortDate(iso: string): string {
   const now = Date.now();
   const diff = now - date.getTime();
   const day = 86_400_000;
-  if (diff < 60_000) return 'Just now';
-  if (diff < 3_600_000) return `${Math.max(1, Math.round(diff / 60_000))} min ago`;
-  if (diff < day && date.getDate() === new Date().getDate()) return 'Today';
-  if (diff < 2 * day) return 'Yesterday';
-  if (diff < 7 * day) return `${Math.floor(diff / day)} days ago`;
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  if (diff < 60_000) return t('Just now');
+  if (diff < 3_600_000) return t('{n} min ago', { n: Math.max(1, Math.round(diff / 60_000)) });
+  if (diff < day && date.getDate() === new Date().getDate()) return t('Today');
+  if (diff < 2 * day) return t('Yesterday');
+  if (diff < 7 * day) return t('{n} days ago', { n: Math.floor(diff / day) });
+  return date.toLocaleDateString(locale(), { month: 'short', day: 'numeric' });
 }
 
 export function statusMeta(status: string): { label: string; tone: 'neutral' | 'good' | 'warn' | 'bad' | 'accent' } {
   switch (status) {
     case 'succeeded':
-      return { label: 'Ready', tone: 'good' };
+      return { label: t('Ready'), tone: 'good' };
     case 'running':
-      return { label: 'Rendering', tone: 'accent' };
+      return { label: t('Rendering'), tone: 'accent' };
     case 'queued':
-      return { label: 'Queued', tone: 'warn' };
+      return { label: t('Queued'), tone: 'warn' };
     case 'failed':
-      return { label: 'Failed', tone: 'bad' };
+      return { label: t('Failed'), tone: 'bad' };
     case 'cancelled':
-      return { label: 'Cancelled', tone: 'neutral' };
+      return { label: t('Cancelled'), tone: 'neutral' };
     default:
       return { label: status, tone: 'neutral' };
   }

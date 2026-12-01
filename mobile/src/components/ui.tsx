@@ -15,10 +15,12 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { coverFor } from '../lib/art';
+import { t } from '../lib/i18n';
 import { colors, gradients, layout, radius, shadow, space, type } from '../lib/theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -43,25 +45,37 @@ export function Screen({
   footer?: ReactNode;
 }) {
   return (
-    <SafeAreaView edges={['top']} style={[styles.screen, style]}>
-      {header}
-      {scroll ? (
-        <ScrollView
-          style={styles.flex}
-          contentContainerStyle={[styles.scrollContent, contentContainerStyle]}
-          showsVerticalScrollIndicator={false}
-          refreshControl={refreshControl}>
-          {children}
-        </ScrollView>
-      ) : (
-        <View style={[styles.flex, styles.body, contentContainerStyle]}>{children}</View>
-      )}
-      {footer ? (
-        <SafeAreaView edges={['bottom']} style={styles.footer}>
-          <View style={styles.footerInner}>{footer}</View>
-        </SafeAreaView>
-      ) : null}
-    </SafeAreaView>
+    <View style={styles.screen}>
+      <LinearGradient
+        colors={['#14100D', '#0B0A09', '#080706']}
+        locations={[0, 0.45, 1]}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
+      <View pointerEvents="none" style={styles.ambientTop} />
+      <View pointerEvents="none" style={styles.ambientBottom} />
+      <SafeAreaView edges={['top']} style={[styles.flex, style]}>
+        {header}
+        {scroll ? (
+          <ScrollView
+            style={styles.flex}
+            contentContainerStyle={[styles.scrollContent, contentContainerStyle]}
+            showsVerticalScrollIndicator={false}
+            refreshControl={refreshControl}>
+            {children}
+          </ScrollView>
+        ) : (
+          <View style={[styles.flex, styles.body, contentContainerStyle]}>{children}</View>
+        )}
+        {footer ? (
+          <SafeAreaView edges={['bottom']} style={styles.footer}>
+            <BlurView tint="dark" intensity={55} style={StyleSheet.absoluteFill} />
+            <View style={styles.footerWash} />
+            <View style={styles.footerInner}>{footer}</View>
+          </SafeAreaView>
+        ) : null}
+      </SafeAreaView>
+    </View>
   );
 }
 
@@ -79,29 +93,32 @@ export function TopBar({
   onBack?: () => void;
 }) {
   return (
-    <View style={styles.topBar}>
-      <View style={styles.topBarLeft}>
-        {back ? (
-          <Pressable
-            onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
-            <Ionicons name="chevron-back" size={22} color={colors.ink} />
-          </Pressable>
-        ) : null}
-        <View style={styles.flex}>
-          {title ? <Text style={styles.topBarTitle}>{title}</Text> : null}
-          {subtitle ? (
-            <Text style={styles.topBarSubtitle} numberOfLines={1}>
-              {subtitle}
-            </Text>
+    <BlurView tint="dark" intensity={48} style={styles.topBarBlur}>
+      <View style={styles.topBarWash} />
+      <View style={styles.topBar}>
+        <View style={styles.topBarLeft}>
+          {back ? (
+            <Pressable
+              onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel={t('Go back')}
+              style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
+              <Ionicons name="chevron-back" size={22} color={colors.ink} />
+            </Pressable>
           ) : null}
+          <View style={styles.flex}>
+            {title ? <Text style={styles.topBarTitle}>{title}</Text> : null}
+            {subtitle ? (
+              <Text style={styles.topBarSubtitle} numberOfLines={1}>
+                {subtitle}
+              </Text>
+            ) : null}
+          </View>
         </View>
+        {right ? <View style={styles.topBarRight}>{right}</View> : null}
       </View>
-      {right ? <View style={styles.topBarRight}>{right}</View> : null}
-    </View>
+    </BlurView>
   );
 }
 
@@ -470,7 +487,7 @@ export function ErrorText({ message, onRetry }: { message: string | null; onRetr
       <Text style={styles.errorText}>{message}</Text>
       {onRetry ? (
         <Pressable onPress={onRetry} hitSlop={8}>
-          <Text style={styles.errorRetry}>Retry</Text>
+          <Text style={styles.errorRetry}>{t('Retry')}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -539,10 +556,13 @@ export function Segmented({
   options,
   value,
   onChange,
+  renderLabel = (option) => option,
 }: {
   options: string[];
   value: string;
   onChange: (value: string) => void;
+  /** Display-only label, so translated labels never leak into stored values. */
+  renderLabel?: (option: string) => string;
 }) {
   return (
     <View style={styles.segmented}>
@@ -555,7 +575,7 @@ export function Segmented({
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
             style={[styles.segment, active && styles.segmentActive]}>
-            <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{option}</Text>
+            <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{renderLabel(option)}</Text>
           </Pressable>
         );
       })}
@@ -714,7 +734,7 @@ export function Sheet({
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
       <View style={styles.sheetRoot}>
-        <Pressable style={styles.sheetBackdrop} onPress={onClose} accessibilityLabel="Close" />
+        <Pressable style={styles.sheetBackdrop} onPress={onClose} accessibilityLabel={t('Close')} />
         <SafeAreaView edges={['bottom']} style={styles.sheet}>
           <View style={styles.sheetHandle} />
           {title ? <Text style={styles.sheetTitle}>{title}</Text> : null}
@@ -728,6 +748,24 @@ export function Sheet({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: colors.bg },
+  ambientTop: {
+    position: 'absolute',
+    top: -180,
+    right: -120,
+    width: 380,
+    height: 380,
+    borderRadius: 190,
+    backgroundColor: 'rgba(255,122,69,0.14)',
+  },
+  ambientBottom: {
+    position: 'absolute',
+    bottom: -220,
+    left: -140,
+    width: 420,
+    height: 420,
+    borderRadius: 210,
+    backgroundColor: 'rgba(243,194,122,0.08)',
+  },
   scrollContent: {
     padding: space.xl,
     paddingBottom: space.xxl,
@@ -741,14 +779,31 @@ const styles = StyleSheet.create({
     paddingTop: space.md,
     paddingBottom: space.md,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.line,
-    backgroundColor: colors.bgElevated,
+    borderTopColor: colors.glassLine,
+    backgroundColor: 'rgba(11,10,9,0.55)',
+    overflow: 'hidden',
+  },
+  footerWash: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(18,16,14,0.42)',
   },
   footerInner: {
     width: '100%',
     maxWidth: layout.maxContentWidth,
     alignSelf: 'center',
     paddingHorizontal: space.xl,
+  },
+  topBarBlur: {
+    width: '100%',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.glassLine,
+    backgroundColor: 'rgba(11,10,9,0.35)',
+    overflow: 'hidden',
+    zIndex: 10,
+  },
+  topBarWash: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(14,12,10,0.32)',
   },
   topBar: {
     width: '100%',
@@ -789,15 +844,15 @@ const styles = StyleSheet.create({
   buttonTextDark: { color: colors.ink },
   iconButton: { alignItems: 'center', justifyContent: 'center' },
   card: {
-    backgroundColor: colors.card,
+    backgroundColor: colors.glass,
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
+    borderColor: colors.glassLine,
     padding: space.lg,
     gap: space.md,
     ...shadow.card,
   },
-  cardRaised: { backgroundColor: colors.cardHigh, borderColor: colors.lineStrong },
+  cardRaised: { backgroundColor: colors.glassStrong, borderColor: 'rgba(255,255,255,0.14)' },
   cardOutline: { backgroundColor: 'transparent', shadowOpacity: 0 },
   sectionHeader: {
     flexDirection: 'row',

@@ -9,6 +9,7 @@ import { ProcessingOverlay } from '../components/ProcessingOverlay';
 import { Button, Card, ErrorText, Screen, TopBar } from '../components/ui';
 import { pickFromCamera, pickFromLibrary, type PickedImage } from '../lib/pickImage';
 import { messageFor } from '../lib/errors';
+import { t } from '../lib/i18n';
 import { colors, radius, space, type } from '../lib/theme';
 
 const TIPS = [
@@ -47,7 +48,7 @@ export default function Analyse() {
         router.replace(`/recognition/${result.id}`);
       } else {
         setBusy(false);
-        setError(result.error ?? 'We could not identify this dish. Try a clearer photo.');
+        setError(result.error ?? t('We could not identify this dish. Try a clearer photo.'));
       }
     } catch (e) {
       setBusy(false);
@@ -58,10 +59,10 @@ export default function Analyse() {
   return (
     <Screen
       scroll
-      header={<TopBar title="New dish film" subtitle="Step 1 of 3 · Photo" back />}
+      header={<TopBar title={t('New dish film')} subtitle={t('Step 1 of 3 · Photo')} back />}
       footer={
         <Button
-          title="Identify this dish"
+          title={t('Identify this dish')}
           size="lg"
           icon="sparkles"
           onPress={analyse}
@@ -72,7 +73,7 @@ export default function Analyse() {
         onPress={() => choose('library')}
         disabled={busy || picking !== null}
         accessibilityRole="button"
-        accessibilityLabel="Choose a photo"
+        accessibilityLabel={t('Choose a photo')}
         style={({ pressed }) => [styles.stage, pressed && { opacity: 0.9 }]}>
         {photo ? (
           <>
@@ -82,7 +83,7 @@ export default function Analyse() {
               style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end', padding: space.lg }]}>
               <View style={styles.stageBadge}>
                 <Ionicons name="checkmark-circle" size={15} color={colors.good} />
-                <Text style={styles.stageBadgeText}>Photo ready to analyse</Text>
+                <Text style={styles.stageBadgeText}>{t('Photo ready to analyse')}</Text>
               </View>
             </LinearGradient>
           </>
@@ -91,8 +92,10 @@ export default function Analyse() {
             <View style={styles.stageIcon}>
               <Ionicons name="image-outline" size={30} color={colors.accent} />
             </View>
-            <Text style={styles.stageTitle}>Drop in your dish</Text>
-            <Text style={styles.stageBody}>Tap to choose a photo from your library, or use the camera below.</Text>
+            <Text style={styles.stageTitle}>{t('Drop in your dish')}</Text>
+            <Text style={styles.stageBody}>
+              {t('Tap to choose a photo from your library, or use the camera below.')}
+            </Text>
           </View>
         )}
       </Pressable>
@@ -107,8 +110,8 @@ export default function Analyse() {
             <Ionicons name="camera-outline" size={20} color={colors.ink} />
           </View>
           <View style={styles.flex}>
-            <Text style={styles.sourceTitle}>{picking === 'camera' ? 'Opening camera…' : 'Take a photo'}</Text>
-            <Text style={styles.sourceCaption}>Use the camera now</Text>
+            <Text style={styles.sourceTitle}>{picking === 'camera' ? t('Opening camera…') : t('Take a photo')}</Text>
+            <Text style={styles.sourceCaption}>{t('Use the camera now')}</Text>
           </View>
         </Pressable>
         <Pressable
@@ -120,8 +123,8 @@ export default function Analyse() {
             <Ionicons name="albums-outline" size={20} color={colors.ink} />
           </View>
           <View style={styles.flex}>
-            <Text style={styles.sourceTitle}>{picking === 'library' ? 'Opening photos…' : 'Photo library'}</Text>
-            <Text style={styles.sourceCaption}>Pick an existing shot</Text>
+            <Text style={styles.sourceTitle}>{picking === 'library' ? t('Opening photos…') : t('Photo library')}</Text>
+            <Text style={styles.sourceCaption}>{t('Pick an existing shot')}</Text>
           </View>
         </Pressable>
       </View>
@@ -131,23 +134,28 @@ export default function Analyse() {
       <Card style={styles.tips}>
         <View style={styles.tipsHeader}>
           <Ionicons name="bulb-outline" size={17} color={colors.gold} />
-          <Text style={styles.tipsTitle}>For the cleanest read</Text>
+          <Text style={styles.tipsTitle}>{t('For the cleanest read')}</Text>
         </View>
         {TIPS.map((tip, index) => (
           <View key={tip} style={styles.tipRow}>
             <Text style={styles.tipNumber}>{index + 1}</Text>
-            <Text style={styles.tipText}>{tip}</Text>
+            <Text style={styles.tipText}>{t(tip)}</Text>
           </View>
         ))}
         <Text style={styles.disclaimer}>
-          Nutrition is estimated from the photo and is not a lab measurement.
+          {t('Nutrition is estimated from the photo and is not a lab measurement.')}
         </Text>
       </Card>
 
       <ProcessingOverlay
         visible={busy}
-        title="Reading your dish"
-        steps={['Uploading the photo', 'Spotting ingredients', 'Estimating nutrition', 'Writing the recipe']}
+        title={t('Reading your dish')}
+        steps={[
+          t('Uploading the photo'),
+          t('Spotting ingredients'),
+          t('Estimating nutrition'),
+          t('Writing the recipe'),
+        ]}
       />
     </Screen>
   );
@@ -160,9 +168,9 @@ const styles = StyleSheet.create({
     aspectRatio: 4 / 3,
     borderRadius: radius.lg,
     overflow: 'hidden',
-    backgroundColor: colors.card,
+    backgroundColor: colors.glass,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.glassLine,
   },
   stageEmpty: {
     flex: 1,
@@ -170,7 +178,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space.xs,
     padding: space.xl,
-    backgroundColor: colors.card,
+    backgroundColor: colors.glass,
   },
   stageIcon: {
     width: 62,
@@ -202,10 +210,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
-    backgroundColor: colors.card,
+    backgroundColor: colors.glass,
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
+    borderColor: colors.glassLine,
     padding: space.md,
   },
   sourceIcon: {

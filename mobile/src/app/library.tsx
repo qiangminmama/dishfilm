@@ -8,6 +8,7 @@ import type { PreviewView } from '../api/types';
 import { Artwork, EmptyState, ErrorText, Screen, Skeleton, TopBar } from '../components/ui';
 import { shortDate, statusMeta } from '../lib/art';
 import { messageFor } from '../lib/errors';
+import { t } from '../lib/i18n';
 import { colors, layout, radius, space, type } from '../lib/theme';
 
 const GAP = space.md;
@@ -45,7 +46,7 @@ export default function Library() {
   );
 
   return (
-    <Screen header={<TopBar title="Library" subtitle="Saved films and recipes" />}>
+    <Screen header={<TopBar title={t('Library')} subtitle={t('Saved films and recipes')} />}>
       <FlatList
         key={columns}
         data={items ?? []}
@@ -56,13 +57,15 @@ export default function Library() {
         columnWrapperStyle={columns > 1 ? styles.row : undefined}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text style={styles.display}>Saved films</Text>
+            <Text style={styles.display}>{t('Saved films')}</Text>
             <Text style={styles.lead}>
               {items === null
-                ? 'Loading your films…'
+                ? t('Loading your films…')
                 : items.length === 0
-                  ? 'Keep the previews you love and find them here, even after the render allowance resets.'
-                  : `${items.length} film${items.length === 1 ? '' : 's'} kept for later.`}
+                  ? t('Keep the previews you love and find them here, even after the render allowance resets.')
+                  : items.length === 1
+                    ? t('{n} film kept for later', { n: items.length })
+                    : t('{n} films kept for later', { n: items.length })}
             </Text>
           </View>
         }
@@ -78,9 +81,9 @@ export default function Library() {
           ) : (
             <EmptyState
               icon="albums-outline"
-              title="Nothing saved yet"
-              body="Finish a preview, tap Save, and it will live here with its full recipe."
-              action="Create a film"
+              title={t('Nothing saved yet')}
+              body={t('Finish a preview, tap Save, and it will live here with its full recipe.')}
+              action={t('Create a film')}
               onAction={() => router.push('/analyse')}
             />
           )
@@ -116,7 +119,7 @@ export default function Library() {
                     {item.recipe.name}
                   </Text>
                   <Text style={styles.meta}>
-                    {item.recipe.servings} servings · {shortDate(item.createdAt)}
+                    {t('{n} servings · {date}', { n: item.recipe.servings, date: shortDate(item.createdAt) })}
                   </Text>
                 </View>
               </View>

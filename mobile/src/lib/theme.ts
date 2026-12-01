@@ -12,6 +12,12 @@ export const colors = {
   paper: '#0B0A09', // legacy alias
   soft: '#26201A',
 
+  // Frosted glass surfaces
+  glass: 'rgba(32,26,21,0.58)',
+  glassStrong: 'rgba(42,35,28,0.66)',
+  glassLine: 'rgba(255,255,255,0.10)',
+  glassHighlight: 'rgba(255,255,255,0.06)',
+
   // Text
   ink: '#F8F3EC',
   inkDim: '#DDD4C8',

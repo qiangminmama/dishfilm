@@ -3,6 +3,7 @@ import { Animated, Modal, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, gradients, radius, space, type } from '../lib/theme';
+import { t } from '../lib/i18n';
 import { ProgressBar } from './ui';
 
 /**
@@ -74,7 +75,9 @@ function ProgressCard({ title, steps, progress }: { title: string; steps: string
         </View>
 
         <Text style={styles.hint}>
-          {progress == null ? 'This usually takes a few seconds.' : 'Rendering keeps going in the background.'}
+          {progress == null
+            ? t('This usually takes a few seconds.')
+            : t('Rendering keeps going in the background.')}
         </Text>
       </View>
     </View>
@@ -92,10 +95,10 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 420,
-    backgroundColor: colors.bgElevated,
+    backgroundColor: colors.glassStrong,
     borderRadius: radius.xl,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.lineStrong,
+    borderColor: colors.glassLine,
     padding: space.xl,
     alignItems: 'center',
     gap: space.md,

@@ -10,6 +10,7 @@ import { ProcessingOverlay } from '../../components/ProcessingOverlay';
 import { Button, Card, ErrorText, Field, Pill, Screen, TopBar } from '../../components/ui';
 import { categoryEmoji } from '../../lib/art';
 import { messageFor } from '../../lib/errors';
+import { t } from '../../lib/i18n';
 import { pickFromCamera, pickFromLibrary, type PickedImage } from '../../lib/pickImage';
 import { colors, radius, space, type } from '../../lib/theme';
 
@@ -51,7 +52,7 @@ export default function Scan() {
       if (result.status === 'succeeded') {
         setDrafts(result.items.map((item) => ({ ...item, keep: true })));
       } else {
-        setError(result.error ?? 'We could not read this photo. Try again with better light.');
+        setError(result.error ?? t('We could not read this photo. Try again with better light.'));
       }
     } catch (e) {
       setError(messageFor(e));
@@ -70,7 +71,7 @@ export default function Scan() {
         quantity: draft.quantity.trim() || '1',
       }));
     if (items.length === 0) {
-      setError('Keep at least one item to save.');
+      setError(t('Keep at least one item to save.'));
       return;
     }
     setBusy(true);
@@ -94,11 +95,17 @@ export default function Scan() {
   return (
     <Screen
       scroll
-      header={<TopBar title="Scan fridge" subtitle="Check before saving" back />}
+      header={<TopBar title={t('Scan fridge')} subtitle={t('Check before saving')} back />}
       footer={
         drafts.length > 0 ? (
           <Button
-            title={kept === 0 ? 'Keep at least one item' : `Save ${kept} item${kept === 1 ? '' : 's'}`}
+            title={
+              kept === 0
+                ? t('Keep at least one item')
+                : kept === 1
+                  ? t('Save {n} item', { n: kept })
+                  : t('Save {n} items', { n: kept })
+            }
             size="lg"
             icon="checkmark-circle"
             onPress={save}
@@ -111,7 +118,7 @@ export default function Scan() {
         onPress={() => choose('library')}
         disabled={busy || picking !== null}
         accessibilityRole="button"
-        accessibilityLabel="Choose a fridge photo"
+        accessibilityLabel={t('Choose a fridge photo')}
         style={({ pressed }) => [styles.stage, pressed && { opacity: 0.9 }]}>
         {photo ? (
           <>
@@ -119,7 +126,7 @@ export default function Scan() {
             <LinearGradient colors={['transparent', 'rgba(7,6,5,0.66)']} style={styles.stageScrim}>
               <View style={styles.stageBadge}>
                 <Ionicons name="camera" size={13} color={colors.ink} />
-                <Text style={styles.stageBadgeText}>Tap to replace photo</Text>
+                <Text style={styles.stageBadgeText}>{t('Tap to replace photo')}</Text>
               </View>
             </LinearGradient>
           </>
@@ -128,8 +135,10 @@ export default function Scan() {
             <View style={styles.stageIcon}>
               <Ionicons name="snow-outline" size={28} color={colors.sage} />
             </View>
-            <Text style={styles.stageTitle}>Show us the shelf</Text>
-            <Text style={styles.stageBody}>One clear photo of your fridge is enough. Labels help us read dates.</Text>
+            <Text style={styles.stageTitle}>{t('Show us the shelf')}</Text>
+            <Text style={styles.stageBody}>
+              {t('One clear photo of your fridge is enough. Labels help us read dates.')}
+            </Text>
           </View>
         )}
       </Pressable>
@@ -137,13 +146,13 @@ export default function Scan() {
       <View style={styles.sourceRow}>
         <SourceButton
           icon="camera-outline"
-          label={picking === 'camera' ? 'Opening…' : 'Camera'}
+          label={picking === 'camera' ? t('Opening…') : t('Camera')}
           onPress={() => choose('camera')}
           disabled={busy || picking !== null}
         />
         <SourceButton
           icon="albums-outline"
-          label={picking === 'library' ? 'Opening…' : 'Library'}
+          label={picking === 'library' ? t('Opening…') : t('Library')}
           onPress={() => choose('library')}
           disabled={busy || picking !== null}
         />
@@ -151,7 +160,7 @@ export default function Scan() {
 
       {drafts.length === 0 ? (
         <Button
-          title="Read my fridge"
+          title={t('Read my fridge')}
           size="lg"
           icon="scan"
           onPress={readFridge}
@@ -165,25 +174,27 @@ export default function Scan() {
         <Card style={styles.tips}>
           <View style={styles.tipRow}>
             <Ionicons name="sunny-outline" size={17} color={colors.gold} />
-            <Text style={styles.tipText}>Open the door or use the light inside — avoid flash glare.</Text>
+            <Text style={styles.tipText}>{t('Open the door or use the light inside — avoid flash glare.')}</Text>
           </View>
           <View style={styles.tipRow}>
             <Ionicons name="list-outline" size={17} color={colors.gold} />
-            <Text style={styles.tipText}>One shelf per photo reads more accurately than the whole fridge.</Text>
+            <Text style={styles.tipText}>{t('One shelf per photo reads more accurately than the whole fridge.')}</Text>
           </View>
           <View style={styles.tipRow}>
             <Ionicons name="shield-checkmark-outline" size={17} color={colors.gold} />
-            <Text style={styles.tipText}>Nothing is saved until you confirm the list below.</Text>
+            <Text style={styles.tipText}>{t('Nothing is saved until you confirm the list below.')}</Text>
           </View>
         </Card>
       ) : (
         <Card style={styles.reviewCard}>
           <View style={styles.reviewHeader}>
             <View style={styles.flex}>
-              <Text style={styles.reviewTitle}>Found {drafts.length} items</Text>
-              <Text style={styles.reviewCaption}>Untick anything that is wrong, or fix the name and amount.</Text>
+              <Text style={styles.reviewTitle}>{t('Found {n} items', { n: drafts.length })}</Text>
+              <Text style={styles.reviewCaption}>
+                {t('Untick anything that is wrong, or fix the name and amount.')}
+              </Text>
             </View>
-            <Pill text={`${kept} kept`} tone="accent" />
+            <Pill text={t('{n} kept', { n: kept })} tone="accent" />
           </View>
 
           {drafts.map((draft, index) => (
@@ -192,7 +203,7 @@ export default function Scan() {
                 onPress={() => update(index, { keep: !draft.keep })}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: draft.keep }}
-                accessibilityLabel={`Keep ${draft.name || 'item'}`}
+                accessibilityLabel={t('Keep {name}', { name: draft.name || t('Item name') })}
                 hitSlop={8}
                 style={({ pressed }) => [styles.checkbox, draft.keep && styles.checkboxOn, pressed && { opacity: 0.7 }]}>
                 {draft.keep ? <Ionicons name="checkmark" size={14} color="#1A0E09" /> : null}
@@ -202,15 +213,15 @@ export default function Scan() {
                 <Field
                   value={draft.name}
                   onChangeText={(text) => update(index, { name: text })}
-                  placeholder="Item name"
+                  placeholder={t('Item name')}
                   maxLength={50}
                 />
-                <Text style={styles.draftCategory}>{draft.category}</Text>
+                <Text style={styles.draftCategory}>{t(draft.category)}</Text>
               </View>
               <Field
                 value={draft.quantity}
                 onChangeText={(text) => update(index, { quantity: text })}
-                placeholder="qty"
+                placeholder={t('qty')}
                 maxLength={40}
                 style={styles.qty}
               />
@@ -221,8 +232,8 @@ export default function Scan() {
 
       <ProcessingOverlay
         visible={busy && !scan}
-        title="Checking the shelves"
-        steps={['Uploading the photo', 'Reading labels', 'Counting quantities', 'Estimating dates']}
+        title={t('Checking the shelves')}
+        steps={[t('Uploading the photo'), t('Reading labels'), t('Counting quantities'), t('Estimating dates')]}
       />
     </Screen>
   );
@@ -258,9 +269,9 @@ const styles = StyleSheet.create({
     aspectRatio: 4 / 3,
     borderRadius: radius.lg,
     overflow: 'hidden',
-    backgroundColor: colors.card,
+    backgroundColor: colors.glass,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.glassLine,
   },
   stageScrim: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'flex-end', padding: space.lg },
   stageBadge: {
@@ -297,9 +308,9 @@ const styles = StyleSheet.create({
     gap: space.sm,
     height: 46,
     borderRadius: radius.md,
-    backgroundColor: colors.card,
+    backgroundColor: colors.glass,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
+    borderColor: colors.glassLine,
   },
   sourceText: { ...type.smallStrong, color: colors.ink },
   tips: { gap: space.md },

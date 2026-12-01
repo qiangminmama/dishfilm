@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { heroImage } from '../lib/art';
+import { t } from '../lib/i18n';
 import { colors, radius, space, type } from '../lib/theme';
 import { Button, type IconName } from './ui';
 
@@ -58,7 +59,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
           </View>
           {!last ? (
             <Pressable onPress={onDone} hitSlop={12} accessibilityRole="button">
-              <Text style={styles.skip}>Skip</Text>
+              <Text style={styles.skip}>{t('Skip')}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -69,9 +70,9 @@ export function Welcome({ onDone }: { onDone: () => void }) {
           <View style={styles.iconBadge}>
             <Ionicons name={slide.icon} size={22} color={colors.accent} />
           </View>
-          <Text style={styles.kicker}>{slide.kicker}</Text>
-          <Text style={styles.title}>{slide.title}</Text>
-          <Text style={styles.body}>{slide.body}</Text>
+          <Text style={styles.kicker}>{t(slide.kicker)}</Text>
+          <Text style={styles.title}>{t(slide.title)}</Text>
+          <Text style={styles.body}>{t(slide.body)}</Text>
         </Animated.View>
 
         <View style={styles.dots}>
@@ -81,14 +82,14 @@ export function Welcome({ onDone }: { onDone: () => void }) {
               onPress={() => setPage(index)}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel={`Slide ${index + 1}`}
+              accessibilityLabel={t('Slide {n}', { n: index + 1 })}
               style={[styles.dot, index === page && styles.dotActive]}
             />
           ))}
         </View>
 
         <Button
-          title={last ? 'Get started' : 'Continue'}
+          title={last ? t('Get started') : t('Continue')}
           size="lg"
           icon={last ? 'arrow-forward' : undefined}
           onPress={() => {
@@ -96,7 +97,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
             else setPage((current) => current + 1);
           }}
         />
-        <Text style={styles.fine}>Free to start · 3 video previews every month</Text>
+        <Text style={styles.fine}>{t('Free to start · 3 video previews every month')}</Text>
       </SafeAreaView>
     </View>
   );

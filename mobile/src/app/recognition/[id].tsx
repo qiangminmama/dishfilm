@@ -22,6 +22,7 @@ import {
   TopBar,
 } from '../../components/ui';
 import { messageFor } from '../../lib/errors';
+import { t } from '../../lib/i18n';
 import { colors, radius, space, type } from '../../lib/theme';
 import { useOptions } from '../../lib/useOptions';
 
@@ -57,12 +58,12 @@ export default function Recognition() {
 
   if (loadError) {
     return (
-      <Screen header={<TopBar title="Review" back />}>
+      <Screen header={<TopBar title={t('Review')} back />}>
         <EmptyState
           icon="cloud-offline-outline"
-          title="Could not load this dish"
+          title={t('Could not load this dish')}
           body={loadError}
-          action="Go back"
+          action={t('Go back')}
           onAction={() => router.back()}
         />
       </Screen>
@@ -71,7 +72,7 @@ export default function Recognition() {
 
   if (!rec) {
     return (
-      <Screen header={<TopBar title="Review" subtitle="Step 2 of 3 · Recipe" back />} scroll>
+      <Screen header={<TopBar title={t('Review')} subtitle={t('Step 2 of 3 · Recipe')} back />} scroll>
         <Skeleton height={110} radiusValue={radius.lg} />
         <Skeleton height={92} radiusValue={radius.lg} />
         <Skeleton height={150} radiusValue={radius.lg} />
@@ -82,12 +83,12 @@ export default function Recognition() {
 
   if (rec.status !== 'succeeded' || !rec.dish) {
     return (
-      <Screen header={<TopBar title="Review" back />}>
+      <Screen header={<TopBar title={t('Review')} back />}>
         <EmptyState
           icon="alert-circle-outline"
-          title="Dish not recognised"
-          body={rec.error ?? 'We could not identify this dish. Try another photo with the whole plate in frame.'}
-          action="Try another photo"
+          title={t('Dish not recognised')}
+          body={rec.error ?? t('We could not identify this dish. Try another photo with the whole plate in frame.')}
+          action={t('Try another photo')}
           onAction={() => router.replace('/analyse')}
         />
       </Screen>
@@ -127,71 +128,84 @@ export default function Recognition() {
   return (
     <Screen
       scroll
-      header={<TopBar title="Review" subtitle="Step 2 of 3 · Recipe" back />}
+      header={<TopBar title={t('Review')} subtitle={t('Step 2 of 3 · Recipe')} back />}
       footer={
         <View style={styles.footer}>
           <Button
-            title="Create video preview"
+            title={t('Create video preview')}
             size="lg"
             icon="videocam"
             onPress={startPreview}
             loading={busy}
             disabled={!options || !name.trim() || ingredients.filter((i) => i.trim()).length === 0}
           />
-          <Text style={styles.footerHint}>One video preview is used when rendering starts.</Text>
+          <Text style={styles.footerHint}>{t('One video preview is used when rendering starts.')}</Text>
         </View>
       }>
       <Card style={styles.summary}>
         <View style={styles.summaryTop}>
           <Artwork seed={dish.dishName} size={64} rounded={18} />
           <View style={styles.flex}>
-            <Text style={styles.summaryKicker}>We think this is</Text>
+            <Text style={styles.summaryKicker}>{t('We think this is')}</Text>
             <Text style={styles.summaryTitle} numberOfLines={2}>
               {dish.dishName}
             </Text>
             <View style={styles.confidenceRow}>
               <Pill
-                text={`${confidence}% match`}
+                text={t('{n}% match', { n: confidence })}
                 tone={dish.confidence >= 0.7 ? 'good' : 'warn'}
                 icon="sparkles"
               />
-              <Text style={styles.summaryMeta}>Base {dish.baseServings} servings</Text>
+              <Text style={styles.summaryMeta}>{t('Base {n} servings', { n: dish.baseServings })}</Text>
             </View>
           </View>
         </View>
         <Text style={styles.summaryBody}>
-          Check the name, servings and ingredients below. Everything you fix here is fed into the recipe and the film.
+          {t(
+            'Check the name, servings and ingredients below. Everything you fix here is fed into the recipe and the film.',
+          )}
         </Text>
       </Card>
 
       <Card style={styles.nutrition}>
         <View style={styles.nutritionHeader}>
-          <Text style={styles.cardTitle}>Per serving</Text>
-          <Text style={styles.cardCaption}>estimate</Text>
+          <Text style={styles.cardTitle}>{t('Per serving')}</Text>
+          <Text style={styles.cardCaption}>{t('estimate')}</Text>
         </View>
         <View style={styles.statRow}>
-          <Stat value={Math.round(perServing.kcal)} unit="kcal" label="Energy" />
+          <Stat value={Math.round(perServing.kcal)} unit="kcal" label={t('Energy')} />
           <View style={styles.statDivider} />
-          <Stat value={Math.round(perServing.proteinG)} unit="g" label="Protein" />
+          <Stat value={Math.round(perServing.proteinG)} unit="g" label={t('Protein')} />
           <View style={styles.statDivider} />
-          <Stat value={Math.round(perServing.fatG)} unit="g" label="Fat" />
+          <Stat value={Math.round(perServing.fatG)} unit="g" label={t('Fat')} />
           <View style={styles.statDivider} />
-          <Stat value={Math.round(perServing.carbsG)} unit="g" label="Carbs" />
+          <Stat value={Math.round(perServing.carbsG)} unit="g" label={t('Carbs')} />
         </View>
       </Card>
 
       <Card style={styles.card}>
-        <Text style={styles.cardTitle}>Recipe details</Text>
-        <Field label="Dish name" value={name} onChangeText={setName} maxLength={70} placeholder="Name this dish" />
+        <Text style={styles.cardTitle}>{t('Recipe details')}</Text>
+        <Field
+          label={t('Dish name')}
+          value={name}
+          onChangeText={setName}
+          maxLength={70}
+          placeholder={t('Name this dish')}
+        />
 
         <View style={styles.fieldRow}>
           <View style={styles.flex}>
-            <Text style={styles.label}>Servings</Text>
+            <Text style={styles.label}>{t('Servings')}</Text>
             <Stepper value={servings} min={options?.servings.min ?? 1} max={options?.servings.max ?? 12} onChange={setServings} />
           </View>
           <View style={styles.flex}>
-            <Text style={styles.label}>Units</Text>
-            <Segmented options={options?.units ?? ['US', 'Metric']} value={activeUnit} onChange={setUnit} />
+            <Text style={styles.label}>{t('Units')}</Text>
+            <Segmented
+              options={options?.units ?? ['US', 'Metric']}
+              value={activeUnit}
+              onChange={setUnit}
+              renderLabel={t}
+            />
           </View>
         </View>
       </Card>
@@ -199,8 +213,8 @@ export default function Recognition() {
       <Card style={styles.card}>
         <View style={styles.cardHeader}>
           <View style={styles.flex}>
-            <Text style={styles.cardTitle}>Ingredients</Text>
-            <Text style={styles.cardCaption}>Amounts scale to {servings} servings</Text>
+            <Text style={styles.cardTitle}>{t('Ingredients')}</Text>
+            <Text style={styles.cardCaption}>{t('Amounts scale to {n} servings', { n: servings })}</Text>
           </View>
           <Pill text={`${ingredients.filter((i) => i.trim()).length}`} tone="accent" />
         </View>
@@ -213,14 +227,14 @@ export default function Recognition() {
             <Field
               value={ing}
               onChangeText={(text) => setIngredients((arr) => arr.map((item, i) => (i === index ? text : item)))}
-              placeholder="Ingredient"
+              placeholder={t('Ingredient')}
               maxLength={50}
               style={styles.flex}
             />
             <Pressable
               onPress={() => setIngredients((arr) => arr.filter((_, i) => i !== index))}
               accessibilityRole="button"
-              accessibilityLabel={`Remove ingredient ${index + 1}`}
+              accessibilityLabel={t('Remove ingredient {n}', { n: index + 1 })}
               hitSlop={8}
               style={({ pressed }) => [styles.removeButton, pressed && { opacity: 0.6 }]}>
               <Ionicons name="close" size={16} color={colors.faint} />
@@ -233,15 +247,15 @@ export default function Recognition() {
           accessibilityRole="button"
           style={({ pressed }) => [styles.addButton, pressed && { opacity: 0.7 }]}>
           <Ionicons name="add" size={16} color={colors.accent} />
-          <Text style={styles.addText}>Add an ingredient</Text>
+          <Text style={styles.addText}>{t('Add an ingredient')}</Text>
         </Pressable>
       </Card>
 
       {dish.steps.length > 0 ? (
         <Card style={styles.card}>
           <View style={styles.cardHeader}>
-            <Text style={styles.cardTitle}>Method</Text>
-            <Text style={styles.cardCaption}>{dish.steps.length} steps</Text>
+            <Text style={styles.cardTitle}>{t('Method')}</Text>
+            <Text style={styles.cardCaption}>{t('{n} steps', { n: dish.steps.length })}</Text>
           </View>
           {dish.steps.map((step, index) => (
             <View key={index} style={styles.stepRow}>
@@ -257,31 +271,31 @@ export default function Recognition() {
         </Card>
       ) : null}
 
-      <SectionHeader title="Video style" caption="This shapes the storyboard and narration" />
+      <SectionHeader title={t('Video style')} caption={t('This shapes the storyboard and narration')} />
 
       <Card style={styles.card}>
-        <Text style={styles.label}>Kitchen mood</Text>
+        <Text style={styles.label}>{t('Kitchen mood')}</Text>
         <View style={styles.chipWrap}>
           {(options?.kitchens ?? []).map((option) => (
-            <Chip key={option} label={option} active={option === activeKitchen} onPress={() => setKitchen(option)} />
+            <Chip key={option} label={t(option)} active={option === activeKitchen} onPress={() => setKitchen(option)} />
           ))}
         </View>
 
-        <Text style={styles.label}>Host</Text>
+        <Text style={styles.label}>{t('Host')}</Text>
         <View style={styles.chipWrap}>
           {(options?.hosts ?? []).map((option) => (
-            <Chip key={option} label={option} active={option === activeHost} onPress={() => setHost(option)} />
+            <Chip key={option} label={t(option)} active={option === activeHost} onPress={() => setHost(option)} />
           ))}
         </View>
 
-        <Text style={styles.label}>Narration voice</Text>
+        <Text style={styles.label}>{t('Narration voice')}</Text>
         <View style={styles.chipWrap}>
           {(options?.voices ?? []).map((option) => (
-            <Chip key={option} label={option} active={option === activeVoice} onPress={() => setVoice(option)} />
+            <Chip key={option} label={t(option)} active={option === activeVoice} onPress={() => setVoice(option)} />
           ))}
         </View>
 
-        {!options ? <Text style={styles.cardCaption}>Loading style options…</Text> : null}
+        {!options ? <Text style={styles.cardCaption}>{t('Loading style options…')}</Text> : null}
       </Card>
 
       <ErrorText message={error ?? optionsError} onRetry={optionsError ? retryOptions : undefined} />

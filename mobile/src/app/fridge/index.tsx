@@ -19,6 +19,7 @@ import {
 } from '../../components/ui';
 import { categoryEmoji, dishEmoji } from '../../lib/art';
 import { messageFor } from '../../lib/errors';
+import { t } from '../../lib/i18n';
 import { colors, gradients, radius, space, type } from '../../lib/theme';
 
 export default function Fridge() {
@@ -84,20 +85,26 @@ export default function Fridge() {
       scroll
       header={
         <TopBar
-          title="My fridge"
-          subtitle={items === null ? 'Loading…' : `${list.length} item${list.length === 1 ? '' : 's'} tracked`}
+          title={t('My fridge')}
+          subtitle={
+            items === null
+              ? t('Loading…')
+              : list.length === 1
+                ? t('{n} item tracked', { n: list.length })
+                : t('{n} items tracked', { n: list.length })
+          }
           back
           right={
-            <IconButton name="add" tone="accent" label="Scan fridge" onPress={() => router.push('/fridge/scan')} />
+            <IconButton name="add" tone="accent" label={t('Scan fridge')} onPress={() => router.push('/fridge/scan')} />
           }
         />
       }
       refreshControl={<RefreshControl refreshing={loading && items !== null} onRefresh={reload} tintColor={colors.accent} />}
       contentContainerStyle={styles.content}>
       <View style={styles.statsRow}>
-        <StatCard value={list.length} label="Items" tint={colors.ink} />
-        <StatCard value={expiring} label="Use soon" tint={colors.warn} />
-        <StatCard value={expired} label="Past date" tint={colors.bad} />
+        <StatCard value={list.length} label={t('Items')} tint={colors.ink} />
+        <StatCard value={expiring} label={t('Use soon')} tint={colors.warn} />
+        <StatCard value={expired} label={t('Past date')} tint={colors.bad} />
       </View>
 
       <Pressable
@@ -116,9 +123,9 @@ export default function Fridge() {
             <Ionicons name="scan" size={22} color={colors.accent} />
           </View>
           <View style={styles.flex}>
-            <Text style={styles.scanKicker}>One photo</Text>
-            <Text style={styles.scanTitle}>Scan a fridge shelf</Text>
-            <Text style={styles.scanBody}>We read the labels, quantities and best-before dates for you.</Text>
+            <Text style={styles.scanKicker}>{t('One photo')}</Text>
+            <Text style={styles.scanTitle}>{t('Scan a shelf')}</Text>
+            <Text style={styles.scanBody}>{t('We read the labels, quantities and best-before dates for you.')}</Text>
           </View>
           <Ionicons name="arrow-forward" size={18} color={colors.inkDim} />
         </View>
@@ -137,11 +144,11 @@ export default function Fridge() {
           <View style={styles.emptyIcon}>
             <Text style={styles.emptyEmoji}>🧺</Text>
           </View>
-          <Text style={styles.emptyTitle}>Your fridge is empty</Text>
+          <Text style={styles.emptyTitle}>{t('Your fridge is empty')}</Text>
           <Text style={styles.emptyBody}>
-            Scan a shelf and DishFilm keeps an eye on what you have, what is about to expire and what to cook next.
+            {t('Scan a shelf and DishFilm keeps an eye on what you have, what is about to expire and what to cook next.')}
           </Text>
-          <Button title="Scan my fridge" icon="camera" onPress={() => router.push('/fridge/scan')} />
+          <Button title={t('Scan my fridge')} icon="camera" onPress={() => router.push('/fridge/scan')} />
         </Card>
       ) : (
         <Card style={styles.listCard}>
@@ -155,23 +162,29 @@ export default function Fridge() {
                   {item.name}
                 </Text>
                 <Text style={styles.itemMeta}>
-                  {item.quantity} · {item.category}
+                  {item.quantity} · {t(item.category)}
                 </Text>
               </View>
               <Pill
-                text={item.expired ? 'Past date' : item.daysLeft === 0 ? 'Today' : `${item.daysLeft}d left`}
+                text={
+                  item.expired
+                    ? t('Past date')
+                    : item.daysLeft === 0
+                      ? t('Today')
+                      : t('{n}d left', { n: item.daysLeft })
+                }
                 tone={item.expired ? 'bad' : item.daysLeft <= 2 ? 'warn' : 'good'}
               />
               <Pressable
                 disabled={busy}
                 onPress={() =>
-                  Alert.alert('Remove item?', `Mark ${item.name} as used or thrown away?`, [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Remove', style: 'destructive', onPress: () => markUsed(item) },
+                  Alert.alert(t('Remove item?'), t('Mark {name} as used or thrown away?', { name: item.name }), [
+                    { text: t('Cancel'), style: 'cancel' },
+                    { text: t('Remove'), style: 'destructive', onPress: () => markUsed(item) },
                   ])
                 }
                 accessibilityRole="button"
-                accessibilityLabel={`Remove ${item.name}`}
+                accessibilityLabel={t('Remove {name}', { name: item.name })}
                 hitSlop={8}
                 style={({ pressed }) => [styles.usedButton, pressed && { opacity: 0.6 }]}>
                 <Ionicons name="checkmark" size={16} color={colors.good} />
@@ -182,9 +195,9 @@ export default function Fridge() {
       )}
 
       <SectionHeader
-        title="Tonight's ideas"
-        caption="Cook from what you already have"
-        action={list.length > 0 ? (ideas ? 'Refresh' : 'Suggest') : undefined}
+        title={t("Tonight's ideas")}
+        caption={t('Cook from what you already have')}
+        action={list.length > 0 ? (ideas ? t('Refresh') : t('Suggest')) : undefined}
         onAction={list.length > 0 ? getIdeas : undefined}
       />
 
@@ -193,19 +206,19 @@ export default function Fridge() {
           <View style={styles.ideaIcon}>
             <Ionicons name="restaurant-outline" size={20} color={colors.gold} />
           </View>
-          <Text style={styles.ideasTitle}>What can I make tonight?</Text>
+          <Text style={styles.ideasTitle}>{t('What can I make tonight?')}</Text>
           <Text style={styles.ideasBody}>
-            We match your fridge against quick dishes, then tell you what (if anything) you still need to buy.
+            {t('We match your fridge against quick dishes, then tell you what (if anything) you still need to buy.')}
           </Text>
           <Button
-            title={busy ? 'Thinking…' : 'Suggest dishes'}
+            title={busy ? t('Thinking…') : t('Suggest dishes')}
             variant="secondary"
             icon="sparkles"
             loading={busy}
             disabled={list.length === 0}
             onPress={getIdeas}
           />
-          {list.length === 0 ? <Text style={styles.ideaFine}>Add a few items first.</Text> : null}
+          {list.length === 0 ? <Text style={styles.ideaFine}>{t('Add a few items first.')}</Text> : null}
         </Card>
       ) : (
         <View style={styles.ideaList}>
@@ -216,7 +229,7 @@ export default function Fridge() {
                 <View style={styles.flex}>
                   <Text style={styles.ideaName}>{idea.name}</Text>
                   <Text style={styles.ideaMeta}>
-                    {idea.minutes} min · {idea.servings} servings
+                    {t('{minutes} min · {servings} servings', { minutes: idea.minutes, servings: idea.servings })}
                   </Text>
                 </View>
                 <Text style={styles.ideaEmoji}>{dishEmoji(idea.name)}</Text>
@@ -232,7 +245,7 @@ export default function Fridge() {
               </View>
             </Card>
           ))}
-          <Text style={styles.disclaimer}>Ideas are suggestions. Check food safety before eating.</Text>
+          <Text style={styles.disclaimer}>{t('Ideas are suggestions. Check food safety before eating.')}</Text>
         </View>
       )}
     </Screen>
@@ -254,10 +267,10 @@ const styles = StyleSheet.create({
   statsRow: { flexDirection: 'row', gap: space.md },
   statCard: {
     flex: 1,
-    backgroundColor: colors.card,
+    backgroundColor: colors.glass,
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
+    borderColor: colors.glassLine,
     padding: space.md,
     gap: 1,
   },

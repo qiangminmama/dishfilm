@@ -16,18 +16,21 @@ import {
   ListRow,
   Pill,
   Screen,
+  Segmented,
   Skeleton,
   TopBar,
   UsageMeter,
 } from '../components/ui';
 import { BILLING_SUPPORTED, PRO_PRODUCT_IDS } from '../lib/billing';
 import { messageFor } from '../lib/errors';
+import { t, useI18n, type Lang } from '../lib/i18n';
 import { IS_EXPO_GO } from '../lib/iap';
 import { PRIVACY_URL, TERMS_URL } from '../lib/legal';
 import { clearSession, ensureSession, saveToken } from '../lib/session';
 import { colors, gradients, radius, space, type } from '../lib/theme';
 
 export default function Settings() {
+  const { lang, setLanguage } = useI18n();
   const [me, setMe] = useState<Me | null>(null);
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -58,7 +61,7 @@ export default function Settings() {
     try {
       const result = await accountApi.createRecoveryCode();
       setRecoveryCode(result.code);
-      setRecoveryNotice('Save this code somewhere safe. It replaces any earlier code and is shown only once.');
+      setRecoveryNotice(t('Save this code somewhere safe. It replaces any earlier code and is shown only once.'));
     } catch (e) {
       setError(messageFor(e));
     } finally {
@@ -68,7 +71,7 @@ export default function Settings() {
 
   const recover = async () => {
     if (!codeInput.trim()) {
-      setError('Enter the recovery code from your other device.');
+      setError(t('Enter the recovery code from your other device.'));
       return;
     }
     setError(null);
@@ -78,7 +81,7 @@ export default function Settings() {
       await saveToken(result.token);
       setRecoveryCode(result.recoveryCode);
       setCodeInput('');
-      setRecoveryNotice('Account restored on this device. Save the new recovery code below.');
+      setRecoveryNotice(t('Account restored on this device. Save the new recovery code below.'));
       await refresh();
     } catch (e) {
       setError(messageFor(e));
@@ -89,7 +92,7 @@ export default function Settings() {
 
   const manage = () => {
     if (IS_EXPO_GO) {
-      setError('Managing a subscription needs the standalone DishFilm app, not Expo Go.');
+      setError(t('Managing a subscription needs the standalone DishFilm app, not Expo Go.'));
       return;
     }
     try {
@@ -104,12 +107,14 @@ export default function Settings() {
 
   const deleteAccount = () => {
     Alert.alert(
-      'Delete your account?',
-      'This permanently deletes your account, previews, fridge items, recovery code and usage history. Your App Store subscription is not cancelled; you can restore it later with Restore purchases.',
+      t('Delete your account?'),
+      t(
+        'This permanently deletes your account, previews, fridge items, recovery code and usage history. Your App Store subscription is not cancelled; you can restore it later with Restore purchases.',
+      ),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('Cancel'), style: 'cancel' },
         {
-          text: 'Delete',
+          text: t('Delete'),
           style: 'destructive',
           onPress: async () => {
             setError(null);
@@ -131,7 +136,7 @@ export default function Settings() {
   };
 
   const open = (url: string) => {
-    Linking.openURL(url).catch(() => setError('Could not open that link.'));
+    Linking.openURL(url).catch(() => setError(t('Could not open that link.')));
   };
 
   const plan = status?.plan ?? me?.plan ?? 'free';
@@ -139,7 +144,7 @@ export default function Settings() {
   const version = Constants.expoConfig?.version ?? '1.0.0';
 
   return (
-    <Screen scroll header={<TopBar title="Profile" subtitle="Plan, recovery and legal" />}>
+    <Screen scroll header={<TopBar title={t('Profile')} subtitle={t('Plan, recovery and legal')} />}>
       <View style={styles.profile}>
         <LinearGradient
           colors={[...gradients.ember]}
@@ -149,12 +154,12 @@ export default function Settings() {
           <Ionicons name="flame" size={30} color="#1A0E09" />
         </LinearGradient>
         <View style={styles.flex}>
-          <Text style={styles.name}>DishFilm account</Text>
+          <Text style={styles.name}>{t('DishFilm account')}</Text>
           <Text style={styles.userId} numberOfLines={1} selectable>
-            {me?.userId ?? 'Connecting to your studio…'}
+            {me?.userId ?? t('Connecting to your studio…')}
           </Text>
         </View>
-        <Pill text={pro ? 'Pro' : 'Free'} tone={pro ? 'good' : 'neutral'} icon={pro ? 'sparkles' : undefined} />
+        <Pill text={pro ? t('Pro') : t('Free')} tone={pro ? 'good' : 'neutral'} icon={pro ? 'sparkles' : undefined} />
       </View>
 
       <ErrorText message={error} />
@@ -169,8 +174,8 @@ export default function Settings() {
         <View style={styles.planGlow} />
         <View style={styles.planHeader}>
           <View style={styles.flex}>
-            <Text style={styles.planKicker}>{pro ? 'Active subscription' : 'Your plan'}</Text>
-            <Text style={styles.planTitle}>{pro ? 'DishFilm Pro' : 'DishFilm Free'}</Text>
+            <Text style={styles.planKicker}>{pro ? t('Active subscription') : t('Your plan')}</Text>
+            <Text style={styles.planTitle}>{pro ? t('DishFilm Pro') : t('DishFilm Free')}</Text>
           </View>
           <View style={[styles.planIcon, pro && { backgroundColor: 'rgba(243,194,122,0.14)' }]}>
             <Ionicons name={pro ? 'sparkles' : 'leaf-outline'} size={20} color={pro ? colors.gold : colors.sage} />
@@ -178,20 +183,26 @@ export default function Settings() {
         </View>
 
         {pro && status?.planExpiresAt ? (
-          <Text style={styles.planBody}>Active until {formatDate(status.planExpiresAt)}.</Text>
+          <Text style={styles.planBody}>{t('Active until {date}.', { date: formatDate(status.planExpiresAt) })}</Text>
         ) : (
           <Text style={styles.planBody}>
-            Free includes 3 previews, 10 photo analyses and 10 fridge scans each month. Pro raises them to 60, 200 and
-            100.
+            {t(
+              'Free includes 3 previews, 10 photo analyses and 10 fridge scans each month. Pro raises them to 60, 200 and 100.',
+            )}
           </Text>
         )}
 
         {me ? (
           <View style={styles.meters}>
-            <UsageMeter icon="videocam-outline" label="Video previews" used={me.previews.used} limit={me.previews.limit} />
+            <UsageMeter
+              icon="videocam-outline"
+              label={t('Video previews')}
+              used={me.previews.used}
+              limit={me.previews.limit}
+            />
             <UsageMeter
               icon="scan-outline"
-              label="Photo analyses"
+              label={t('Photo analyses')}
               used={me.recognitions.used}
               limit={me.recognitions.limit}
             />
@@ -206,17 +217,23 @@ export default function Settings() {
         {BILLING_SUPPORTED ? (
           <View style={styles.planActions}>
             {pro ? (
-              <Button title="Manage subscription" variant="secondary" icon="settings-outline" size="sm" onPress={manage} />
+              <Button
+                title={t('Manage subscription')}
+                variant="secondary"
+                icon="settings-outline"
+                size="sm"
+                onPress={manage}
+              />
             ) : (
               <Button
-                title="Upgrade to Pro"
+                title={t('Upgrade to Pro')}
                 icon="sparkles"
                 size="sm"
                 onPress={() => router.push('/paywall')}
               />
             )}
             <Button
-              title="Restore purchases"
+              title={t('Restore purchases')}
               variant="ghost"
               size="sm"
               onPress={() => router.push('/paywall')}
@@ -224,9 +241,27 @@ export default function Settings() {
             />
           </View>
         ) : (
-          <Text style={styles.fine}>Subscriptions are available in the iOS app only.</Text>
+          <Text style={styles.fine}>{t('Subscriptions are available in the iOS app only.')}</Text>
         )}
       </View>
+
+      <Card style={styles.languageCard}>
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionIcon}>
+            <Ionicons name="language-outline" size={17} color={colors.accent} />
+          </View>
+          <View style={styles.flex}>
+            <Text style={styles.sectionTitle}>{t('Language')}</Text>
+            <Text style={styles.sectionCaption}>{t('App language')}</Text>
+          </View>
+        </View>
+        <Segmented
+          options={['en', 'zh']}
+          value={lang}
+          onChange={(next) => setLanguage(next as Lang)}
+          renderLabel={(option) => (option === 'zh' ? '简体中文' : 'English')}
+        />
+      </Card>
 
       <Card style={styles.recovery}>
         <View style={styles.sectionHeader}>
@@ -234,13 +269,13 @@ export default function Settings() {
             <Ionicons name="key-outline" size={17} color={colors.accent} />
           </View>
           <View style={styles.flex}>
-            <Text style={styles.sectionTitle}>Recovery code</Text>
-            <Text style={styles.sectionCaption}>Move this account to another device</Text>
+            <Text style={styles.sectionTitle}>{t('Recovery code')}</Text>
+            <Text style={styles.sectionCaption}>{t('Move this account to another device')}</Text>
           </View>
         </View>
 
         <Text style={styles.body}>
-          Each code works once and is shown only once. Create a code before you change phones.
+          {t('Each code works once and is shown only once. Create a code before you change phones.')}
         </Text>
 
         {recoveryCode ? (
@@ -248,13 +283,19 @@ export default function Settings() {
             <Text selectable style={styles.code}>
               {recoveryCode}
             </Text>
-            <Text style={styles.codeHint}>Tap and hold to copy</Text>
+            <Text style={styles.codeHint}>{t('Tap and hold to copy')}</Text>
           </View>
         ) : null}
         {recoveryNotice ? <Text style={styles.notice}>{recoveryNotice}</Text> : null}
 
         <Button
-          title={busy === 'recovery' ? 'Creating…' : recoveryCode ? 'Create a new code' : 'Create recovery code'}
+          title={
+            busy === 'recovery'
+              ? t('Creating…')
+              : recoveryCode
+                ? t('Create a new code')
+                : t('Create recovery code')
+          }
           variant="secondary"
           loading={busy === 'recovery'}
           disabled={busy !== null}
@@ -263,7 +304,7 @@ export default function Settings() {
 
         <Divider style={styles.divider} />
 
-        <Text style={styles.label}>Restore on this device</Text>
+        <Text style={styles.label}>{t('Restore on this device')}</Text>
         <Field
           value={codeInput}
           onChangeText={setCodeInput}
@@ -273,7 +314,7 @@ export default function Settings() {
           editable={busy === null}
         />
         <Button
-          title={busy === 'recover' ? 'Restoring…' : 'Use recovery code'}
+          title={busy === 'recover' ? t('Restoring…') : t('Use recovery code')}
           variant="ghost"
           loading={busy === 'recover'}
           disabled={busy !== null || !codeInput.trim()}
@@ -284,25 +325,26 @@ export default function Settings() {
       <Card style={styles.rowsCard}>
         <ListRow
           icon="document-text-outline"
-          title="Terms of Use"
+          title={t('Terms of Use')}
           onPress={() => open(TERMS_URL)}
         />
         <ListRow
           icon="shield-checkmark-outline"
-          title="Privacy Policy"
+          title={t('Privacy Policy')}
           onPress={() => open(PRIVACY_URL)}
         />
-        <ListRow icon="information-circle-outline" title="App version" value={version} last />
+        <ListRow icon="information-circle-outline" title={t('App version')} value={version} last />
       </Card>
 
       <Card style={styles.dangerCard}>
-        <Text style={styles.dangerTitle}>Delete account</Text>
+        <Text style={styles.dangerTitle}>{t('Delete account')}</Text>
         <Text style={styles.body}>
-          Permanently deletes this account and all of its data. This cannot be undone. Your App Store subscription
-          stays active until you cancel it in the App Store.
+          {t(
+            'Permanently deletes this account and all of its data. This cannot be undone. Your App Store subscription stays active until you cancel it in the App Store.',
+          )}
         </Text>
         <Button
-          title={busy === 'delete' ? 'Deleting…' : 'Delete my account'}
+          title={busy === 'delete' ? t('Deleting…') : t('Delete my account')}
           variant="danger"
           icon="trash-outline"
           loading={busy === 'delete'}
@@ -312,7 +354,7 @@ export default function Settings() {
       </Card>
 
       <Pressable onPress={() => open(PRIVACY_URL)} accessibilityRole="link">
-        <Text style={styles.footer}>Made for small kitchens · Privacy</Text>
+        <Text style={styles.footer}>{t('Made for small kitchens · Privacy')}</Text>
       </Pressable>
     </Screen>
   );
@@ -369,6 +411,7 @@ const styles = StyleSheet.create({
   restoreButton: { alignSelf: 'center' },
   fine: { ...type.small, color: colors.faint },
   recovery: { gap: space.md },
+  languageCard: { gap: space.md },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   sectionIcon: {
     width: 38,
