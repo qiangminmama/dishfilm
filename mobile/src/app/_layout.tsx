@@ -3,18 +3,27 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import * as SecureStore from 'expo-secure-store';
+import { Ionicons } from '@expo/vector-icons';
 import { BottomNav, TAB_ROUTES } from '../components/BottomNav';
+import { Welcome } from '../components/Welcome';
 import { ensureSession } from '../lib/session';
-import { colors, space } from '../lib/theme';
+import { colors, radius, space, type } from '../lib/theme';
+
+const WELCOME_KEY = 'dishfilm.welcome.v1';
 
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [welcomeDone, setWelcomeDone] = useState(true);
   const pathname = usePathname();
 
   const start = useCallback(() => {
-    ensureSession()
-      .then(() => setReady(true))
+    Promise.all([ensureSession(), SecureStore.getItemAsync(WELCOME_KEY)])
+      .then(([, flag]) => {
+        setWelcomeDone(flag === '1');
+        setReady(true);
+      })
       .catch((e: Error) => setError(e.message));
   }, []);
 
@@ -27,10 +36,18 @@ export default function RootLayout() {
     start();
   }, [start]);
 
+  const finishWelcome = useCallback(() => {
+    SecureStore.setItemAsync(WELCOME_KEY, '1').catch(() => {});
+    setWelcomeDone(true);
+  }, []);
+
   if (error) {
     return (
       <View style={styles.center}>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
+        <View style={styles.brandMark}>
+          <Ionicons name="flame" size={26} color={colors.accent} />
+        </View>
         <Text style={styles.title}>Cannot reach DishFilm</Text>
         <Text style={styles.body}>{error}</Text>
         <Text style={styles.hint}>
@@ -46,10 +63,22 @@ export default function RootLayout() {
   if (!ready) {
     return (
       <View style={styles.center}>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
+        <View style={styles.brandMark}>
+          <Ionicons name="flame" size={26} color={colors.accent} />
+        </View>
         <ActivityIndicator color={colors.accent} />
-        <Text style={styles.body}>Connecting to DishFilm…</Text>
+        <Text style={styles.body}>Waking up the studio…</Text>
       </View>
+    );
+  }
+
+  if (!welcomeDone) {
+    return (
+      <SafeAreaProvider>
+        <StatusBar style="light" />
+        <Welcome onDone={finishWelcome} />
+      </SafeAreaProvider>
     );
   }
 
@@ -57,24 +86,24 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <View style={styles.root}>
         <View style={styles.stack}>
           <Stack
             screenOptions={{
-              headerTintColor: colors.ink,
-              headerStyle: { backgroundColor: colors.paper },
-              contentStyle: { backgroundColor: colors.paper },
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.bg },
+              animation: 'slide_from_right',
             }}>
-            <Stack.Screen name="index" options={{ title: 'DishFilm' }} />
-            <Stack.Screen name="analyse" options={{ title: 'Analyse a dish' }} />
-            <Stack.Screen name="recognition/[id]" options={{ title: 'Your dish' }} />
-            <Stack.Screen name="preview/[id]" options={{ title: 'Preview' }} />
-            <Stack.Screen name="library" options={{ title: 'Saved previews' }} />
-            <Stack.Screen name="fridge/index" options={{ title: 'My fridge' }} />
-            <Stack.Screen name="fridge/scan" options={{ title: 'Scan fridge' }} />
-            <Stack.Screen name="paywall" options={{ title: 'DishFilm Pro' }} />
-            <Stack.Screen name="settings" options={{ title: 'Account' }} />
+            <Stack.Screen name="index" />
+            <Stack.Screen name="analyse" options={{ animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="recognition/[id]" />
+            <Stack.Screen name="preview/[id]" />
+            <Stack.Screen name="library" />
+            <Stack.Screen name="fridge/index" />
+            <Stack.Screen name="fridge/scan" options={{ animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="paywall" options={{ animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="settings" />
           </Stack>
         </View>
         {showTabs ? <BottomNav /> : null}
@@ -84,25 +113,36 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.paper },
+  root: { flex: 1, backgroundColor: colors.bg },
   stack: { flex: 1 },
   center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.paper,
-    padding: 24,
-    gap: 12,
+    backgroundColor: colors.bg,
+    padding: space.xl,
+    gap: space.md,
   },
-  title: { fontSize: 18, fontWeight: '700', color: colors.ink },
-  body: { fontSize: 14, color: colors.muted, textAlign: 'center', lineHeight: 21 },
-  hint: { fontSize: 13, color: colors.muted, textAlign: 'center', lineHeight: 20 },
+  brandMark: {
+    width: 64,
+    height: 64,
+    borderRadius: radius.lg,
+    backgroundColor: colors.accentSoft,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,122,69,0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.sm,
+  },
+  title: { ...type.title, color: colors.ink, textAlign: 'center' },
+  body: { ...type.body, color: colors.muted, textAlign: 'center' },
+  hint: { ...type.small, color: colors.faint, textAlign: 'center', maxWidth: 320 },
   button: {
     marginTop: space.sm,
     backgroundColor: colors.accent,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 10,
+    paddingHorizontal: 26,
+    paddingVertical: 13,
+    borderRadius: radius.md,
   },
-  buttonText: { color: '#fff', fontWeight: '600' },
+  buttonText: { ...type.bodyStrong, color: '#1A0E09' },
 });

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import {
   ErrorCode,
   deepLinkToSubscriptions,
@@ -12,11 +14,17 @@ import {
 } from 'expo-iap';
 import { billingApi } from '../api/endpoints';
 import type { BillingStatus } from '../api/types';
-import { Button, Card, ErrorText, Pill } from './ui';
+import { Button, Card, ErrorText, Pill, Screen, TopBar } from './ui';
 import { BILLING_SUPPORTED, PRO_PRODUCT_IDS, productPeriod, productTitle } from '../lib/billing';
 import { messageFor } from '../lib/errors';
 import { PRIVACY_URL, TERMS_URL } from '../lib/legal';
-import { colors, space } from '../lib/theme';
+import { colors, gradients, radius, space, type } from '../lib/theme';
+
+const BENEFITS = [
+  { icon: 'videocam-outline' as const, value: '60', label: 'video previews' },
+  { icon: 'scan-outline' as const, value: '200', label: 'photo analyses' },
+  { icon: 'snow-outline' as const, value: '100', label: 'fridge scans' },
+];
 
 export default function NativePaywall() {
   const [status, setStatus] = useState<BillingStatus | null>(null);
@@ -158,9 +166,8 @@ export default function NativePaywall() {
 
   if (!BILLING_SUPPORTED) {
     return (
-      <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-        <Text style={styles.title}>DishFilm Pro</Text>
-        <Card>
+      <Screen header={<TopBar title="DishFilm Pro" back />} scroll>
+        <Card style={styles.card}>
           <Text style={styles.cardTitle}>Subscriptions are on iOS only</Text>
           <Text style={styles.body}>
             In-app subscriptions are currently available in the iOS app. On Android you can keep using the free plan
@@ -168,92 +175,140 @@ export default function NativePaywall() {
           </Text>
         </Card>
         <Button title="Back" variant="secondary" onPress={() => router.back()} />
-      </ScrollView>
+      </Screen>
     );
   }
 
   const pro = status?.plan === 'pro';
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <Text style={styles.kicker}>DishFilm Pro</Text>
-      <Text style={styles.title}>{pro ? 'You are on Pro' : 'Cook more, render more'}</Text>
-      <Text style={styles.lead}>
-        Pro raises your monthly previews to 60, photo analyses to 200 and fridge scans to 100.
-      </Text>
+    <Screen
+      scroll
+      header={<TopBar title="DishFilm Pro" subtitle={pro ? 'Subscription active' : 'Unlock the full studio'} back />}
+      footer={
+        pro ? undefined : (
+          <Button
+            title={busy === 'restore' ? 'Restoring…' : 'Restore purchases'}
+            variant="secondary"
+            icon="refresh-outline"
+            loading={busy === 'restore'}
+            disabled={busy !== null && busy !== 'restore'}
+            onPress={restore}
+          />
+        )
+      }>
+      <View style={styles.hero}>
+        <LinearGradient
+          colors={[...gradients.emberDeep]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={styles.heroGlow} />
+        <View style={styles.heroTop}>
+          <View style={styles.heroIcon}>
+            <Ionicons name={pro ? 'checkmark' : 'sparkles'} size={22} color="#1A0E09" />
+          </View>
+          <View style={styles.heroBadge}>
+            <Text style={styles.heroBadgeText}>{pro ? 'Subscription active' : 'DishFilm Pro'}</Text>
+          </View>
+        </View>
+        <Text style={styles.heroTitle}>{pro ? 'You are on Pro.' : 'Cook more. Render more.'}</Text>
+        <Text style={styles.heroBody}>
+          {pro
+            ? 'Higher monthly limits are live on this account. Thank you for supporting the studio.'
+            : 'Everything in DishFilm, with room to experiment every single month.'}
+        </Text>
+      </View>
+
+      <View style={styles.benefits}>
+        {BENEFITS.map((benefit) => (
+          <View key={benefit.label} style={styles.benefit}>
+            <Ionicons name={benefit.icon} size={17} color={colors.accent} />
+            <Text style={styles.benefitValue}>{benefit.value}</Text>
+            <Text style={styles.benefitLabel}>{benefit.label}</Text>
+          </View>
+        ))}
+      </View>
 
       <ErrorText message={error} />
 
       {pro ? (
-        <Card>
+        <Card style={styles.card}>
           <View style={styles.row}>
-            <Text style={styles.cardTitle}>Subscription active</Text>
-            <Pill text="Pro" tone="good" />
+            <View style={styles.flex}>
+              <Text style={styles.cardTitle}>Subscription active</Text>
+              <Text style={styles.body}>
+                {status?.planExpiresAt ? `Renews or expires on ${formatDate(status.planExpiresAt)}.` : 'Your Pro plan is active.'}
+              </Text>
+            </View>
+            <Pill text="Pro" tone="good" icon="sparkles" />
           </View>
-          {status?.planExpiresAt ? (
-            <Text style={styles.body}>Renews or expires on {formatDate(status.planExpiresAt)}.</Text>
-          ) : null}
-          <Button title="Manage subscription" onPress={manage} />
+          <Button title="Manage subscription" icon="settings-outline" onPress={manage} />
           <Button
             title={busy === 'restore' ? 'Restoring…' : 'Restore purchases'}
             variant="secondary"
+            icon="refresh-outline"
             loading={busy === 'restore'}
+            disabled={busy !== null && busy !== 'restore'}
             onPress={restore}
           />
         </Card>
       ) : (
         <>
           {loadingProducts ? (
-            <>
-              <View style={styles.loading}>
-                <ActivityIndicator color={colors.accent} />
-                <Text style={styles.body}>Loading App Store prices…</Text>
-              </View>
-              <Button title="Reload products" variant="secondary" onPress={reloadProducts} />
-            </>
+            <Card style={styles.loadingCard}>
+              <ActivityIndicator color={colors.accent} />
+              <Text style={styles.body}>Loading App Store prices…</Text>
+            </Card>
           ) : null}
 
           {subscriptions.map((product) => {
             const period = productPeriod(product);
+            const recommended = /year/i.test(period) || /year/i.test(product.id);
             return (
-              <Card key={product.id}>
-                <View style={styles.row}>
-                  <Text style={styles.cardTitle}>{productTitle(product)}</Text>
-                  <Pill text={period} />
+              <View
+                key={product.id}
+                style={[styles.productCard, recommended && styles.productRecommended]}>
+                {recommended ? (
+                  <View style={styles.recommendedBadge}>
+                    <Text style={styles.recommendedText}>BEST VALUE</Text>
+                  </View>
+                ) : null}
+                <View style={styles.productTop}>
+                  <View style={styles.flex}>
+                    <Text style={styles.productTitle}>{productTitle(product)}</Text>
+                    <Text style={styles.productPeriod}>{period}</Text>
+                  </View>
+                  <View style={styles.priceWrap}>
+                    <Text style={styles.price}>{product.displayPrice}</Text>
+                    <Text style={styles.pricePeriod}>/ {period}</Text>
+                  </View>
                 </View>
-                <Text style={styles.price}>
-                  {product.displayPrice} / {period}
-                </Text>
                 <Text style={styles.body}>
                   {product.description || 'Unlock higher monthly limits for previews, photo analyses and fridge scans.'}
                 </Text>
                 <Button
-                  title={busy === product.id ? 'Opening App Store…' : `Subscribe for ${product.displayPrice}`}
+                  title={busy === product.id ? 'Opening App Store…' : `Continue for ${product.displayPrice}`}
+                  icon="logo-apple"
                   loading={busy === product.id}
                   disabled={busy !== null}
                   onPress={() => buy(product)}
                 />
-              </Card>
+              </View>
             );
           })}
 
           {!loadingProducts && subscriptions.length === 0 ? (
-            <Card>
+            <Card style={styles.card}>
               <Text style={styles.cardTitle}>Prices unavailable</Text>
               <Text style={styles.body}>
                 The App Store did not return the subscription products. Check your connection and try again, or use
                 Restore purchases if you already subscribed.
               </Text>
+              <Button title="Try again" variant="secondary" icon="refresh-outline" onPress={reloadProducts} />
             </Card>
           ) : null}
-
-          <Button
-            title={busy === 'restore' ? 'Restoring…' : 'Restore purchases'}
-            variant="secondary"
-            loading={busy === 'restore'}
-            disabled={busy !== null && busy !== 'restore'}
-            onPress={restore}
-          />
         </>
       )}
 
@@ -264,37 +319,106 @@ export default function NativePaywall() {
       </Text>
 
       <View style={styles.links}>
-        <Pressable onPress={() => open(TERMS_URL)} accessibilityRole="link">
+        <Pressable onPress={() => open(TERMS_URL)} accessibilityRole="link" hitSlop={8}>
           <Text style={styles.link}>Terms of Use</Text>
         </Pressable>
-        <Pressable onPress={() => open(PRIVACY_URL)} accessibilityRole="link">
+        <Pressable onPress={() => open(PRIVACY_URL)} accessibilityRole="link" hitSlop={8}>
           <Text style={styles.link}>Privacy Policy</Text>
         </Pressable>
-        <Pressable onPress={manage} accessibilityRole="link">
+        <Pressable onPress={manage} accessibilityRole="link" hitSlop={8}>
           <Text style={styles.link}>Manage subscription</Text>
         </Pressable>
       </View>
-    </ScrollView>
+    </Screen>
   );
 }
 
-function formatDate(value: string): string {
+export function formatDate(value: string): string {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: space.xl, gap: space.lg, paddingBottom: 48 },
-  kicker: { color: colors.accent, fontWeight: '700', textTransform: 'uppercase', fontSize: 12, letterSpacing: 1 },
-  title: { fontSize: 30, fontWeight: '700', color: colors.ink },
-  lead: { fontSize: 16, color: colors.muted, lineHeight: 23 },
-  cardTitle: { fontSize: 18, fontWeight: '700', color: colors.ink },
-  body: { fontSize: 15, color: colors.muted, lineHeight: 22 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-  price: { fontSize: 22, fontWeight: '700', color: colors.accent },
-  loading: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  legal: { fontSize: 12, lineHeight: 18, color: colors.muted },
-  links: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
-  link: { color: colors.accent, fontSize: 14, fontWeight: '600' },
+  flex: { flex: 1 },
+  hero: {
+    borderRadius: radius.xl,
+    overflow: 'hidden',
+    padding: space.xl,
+    gap: space.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,160,107,0.35)',
+  },
+  heroGlow: {
+    position: 'absolute',
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: 'rgba(255,242,226,0.18)',
+    right: -80,
+    top: -100,
+  },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  heroBadge: {
+    borderRadius: radius.pill,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    backgroundColor: 'rgba(26,14,9,0.16)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(26,14,9,0.28)',
+  },
+  heroBadgeText: { ...type.tiny, color: '#1A0E09' },
+  heroIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(26,14,9,0.18)',
+  },
+  heroTitle: { ...type.title, color: '#1A0E09', marginTop: space.sm },
+  heroBody: { ...type.small, color: 'rgba(26,14,9,0.78)', lineHeight: 20 },
+  benefits: {
+    flexDirection: 'row',
+    gap: space.sm,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+    padding: space.md,
+  },
+  benefit: { flex: 1, alignItems: 'center', gap: 2 },
+  benefitValue: { ...type.heading, color: colors.ink },
+  benefitLabel: { ...type.tiny, color: colors.faint, fontWeight: '500', textAlign: 'center' },
+  card: { gap: space.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  cardTitle: { ...type.heading, color: colors.ink },
+  body: { ...type.small, color: colors.muted, lineHeight: 20 },
+  loadingCard: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  productCard: {
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: space.lg,
+    gap: space.md,
+    overflow: 'hidden',
+  },
+  productRecommended: { borderColor: colors.accent, backgroundColor: colors.cardHigh },
+  recommendedBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.accent,
+    borderRadius: radius.pill,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  recommendedText: { ...type.tiny, color: '#1A0E09', letterSpacing: 0.8 },
+  productTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
+  productTitle: { ...type.subheading, color: colors.ink },
+  productPeriod: { ...type.tiny, color: colors.faint, textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 2 },
+  priceWrap: { alignItems: 'flex-end' },
+  price: { ...type.heading, color: colors.accent },
+  pricePeriod: { ...type.tiny, color: colors.faint, fontWeight: '500' },
+  legal: { ...type.tiny, color: colors.faint, lineHeight: 17 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg, paddingBottom: space.md },
+  link: { ...type.smallStrong, color: colors.accent },
 });

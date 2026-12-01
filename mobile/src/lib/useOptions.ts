@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { recipeApi } from '../api/endpoints';
 import type { Options } from '../api/types';
 
@@ -25,13 +25,19 @@ function load(): Promise<Options> {
 export function useOptions() {
   const [options, setOptions] = useState<Options | null>(cached);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (cached) return;
     load()
       .then(setOptions)
       .catch((e: Error) => setError(e.message));
+  }, [attempt]);
+
+  const retry = useCallback(() => {
+    setError(null);
+    setAttempt((value) => value + 1);
   }, []);
 
-  return { options, error };
+  return { options, error, retry };
 }

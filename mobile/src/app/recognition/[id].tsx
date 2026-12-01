@@ -1,16 +1,33 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { recognitionApi } from '../../api/endpoints';
 import type { RecognitionView } from '../../api/types';
-import { Button, Card, ErrorText, Pill } from '../../components/ui';
+import {
+  Artwork,
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  ErrorText,
+  Field,
+  Pill,
+  Screen,
+  SectionHeader,
+  Segmented,
+  Skeleton,
+  Stat,
+  Stepper,
+  TopBar,
+} from '../../components/ui';
 import { messageFor } from '../../lib/errors';
-import { colors, space } from '../../lib/theme';
+import { colors, radius, space, type } from '../../lib/theme';
 import { useOptions } from '../../lib/useOptions';
 
 export default function Recognition() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { options } = useOptions();
+  const { options, error: optionsError, retry: retryOptions } = useOptions();
   const [rec, setRec] = useState<RecognitionView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -38,39 +55,66 @@ export default function Recognition() {
       .catch((e) => setLoadError(messageFor(e)));
   }, [id]);
 
-  useEffect(() => {
-    if (!options) return;
-    setKitchen((k) => k || options.kitchens[0]);
-    setHost((h) => h || options.hosts[0]);
-    setVoice((v) => v || options.voices[0]);
-  }, [options]);
-
   if (loadError) {
-    return <Centered text={loadError} />;
+    return (
+      <Screen header={<TopBar title="Review" back />}>
+        <EmptyState
+          icon="cloud-offline-outline"
+          title="Could not load this dish"
+          body={loadError}
+          action="Go back"
+          onAction={() => router.back()}
+        />
+      </Screen>
+    );
   }
+
   if (!rec) {
-    return <Centered text="Loading…" />;
+    return (
+      <Screen header={<TopBar title="Review" subtitle="Step 2 of 3 · Recipe" back />} scroll>
+        <Skeleton height={110} radiusValue={radius.lg} />
+        <Skeleton height={92} radiusValue={radius.lg} />
+        <Skeleton height={150} radiusValue={radius.lg} />
+        <Skeleton height={180} radiusValue={radius.lg} />
+      </Screen>
+    );
   }
+
   if (rec.status !== 'succeeded' || !rec.dish) {
-    return <Centered text={rec.error ?? 'We could not identify this dish.'} />;
+    return (
+      <Screen header={<TopBar title="Review" back />}>
+        <EmptyState
+          icon="alert-circle-outline"
+          title="Dish not recognised"
+          body={rec.error ?? 'We could not identify this dish. Try another photo with the whole plate in frame.'}
+          action="Try another photo"
+          onAction={() => router.replace('/analyse')}
+        />
+      </Screen>
+    );
   }
 
   const dish = rec.dish;
   const { perServing } = dish;
+  const confidence = Math.round(dish.confidence * 100);
+  const activeKitchen = kitchen || options?.kitchens[0] || '';
+  const activeHost = host || options?.hosts[0] || '';
+  const activeVoice = voice || options?.voices[0] || '';
+  const activeUnit = options?.units.includes(unit) ? unit : (options?.units[0] ?? unit);
 
   async function startPreview() {
-    if (!options) return;
+    if (!options || !name.trim() || ingredients.filter((i) => i.trim()).length === 0) return;
     setBusy(true);
     setError(null);
     try {
       const preview = await recognitionApi.preview(id, {
         name: name.trim(),
-        ingredientNames: ingredients,
+        ingredientNames: ingredients.map((i) => i.trim()).filter(Boolean),
         servings,
-        unit,
-        kitchen,
-        host,
-        voice,
+        unit: activeUnit,
+        kitchen: activeKitchen,
+        host: activeHost,
+        voice: activeVoice,
       });
       router.replace(`/preview/${preview.id}`);
     } catch (e) {
@@ -81,123 +125,231 @@ export default function Recognition() {
   }
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: dish.dishName }} />
-
-      <Card>
-        <View style={styles.row}>
-          <Text style={styles.heading}>{dish.dishName}</Text>
-          <Pill text={`${Math.round(dish.confidence * 100)}% sure`} tone={dish.confidence >= 0.7 ? 'good' : 'warn'} />
-        </View>
-        <Text style={styles.body}>
-          Per person (estimate): {Math.round(perServing.kcal)} kcal · protein {Math.round(perServing.proteinG)} g ·
-          fat {Math.round(perServing.fatG)} g · carbs {Math.round(perServing.carbsG)} g
-        </Text>
-        <Text style={styles.note}>Nutrition is estimated from the photo, not a lab measurement.</Text>
-      </Card>
-
-      <Card>
-        <Text style={styles.label}>Dish name</Text>
-        <TextInput style={styles.input} value={name} onChangeText={setName} maxLength={70} />
-
-        <Text style={styles.label}>Servings: {servings}</Text>
-        <Stepper value={servings} min={options?.servings.min ?? 1} max={options?.servings.max ?? 12} onChange={setServings} />
-
-        <Text style={styles.label}>Units</Text>
-        <Choice options={options?.units ?? ['US', 'Metric']} value={unit} onChange={setUnit} />
-      </Card>
-
-      <Card>
-        <Text style={styles.label}>Ingredients (edit to correct)</Text>
-        {ingredients.map((ing, i) => (
-          <TextInput
-            key={i}
-            style={styles.input}
-            value={ing}
-            maxLength={50}
-            onChangeText={(t) => setIngredients((arr) => arr.map((x, j) => (j === i ? t : x)))}
+    <Screen
+      scroll
+      header={<TopBar title="Review" subtitle="Step 2 of 3 · Recipe" back />}
+      footer={
+        <View style={styles.footer}>
+          <Button
+            title="Create video preview"
+            size="lg"
+            icon="videocam"
+            onPress={startPreview}
+            loading={busy}
+            disabled={!options || !name.trim() || ingredients.filter((i) => i.trim()).length === 0}
           />
-        ))}
-        <Text style={styles.note}>Amounts are scaled to your servings. Remove a line to drop it.</Text>
-      </Card>
-
-      <Card>
-        <Text style={styles.label}>Video style</Text>
-        <Choice options={options?.kitchens ?? []} value={kitchen} onChange={setKitchen} />
-        <Text style={styles.label}>Host</Text>
-        <Choice options={options?.hosts ?? []} value={host} onChange={setHost} />
-        <Text style={styles.label}>Narration voice</Text>
-        <Choice options={options?.voices ?? []} value={voice} onChange={setVoice} />
-      </Card>
-
-      <Button title="Create video preview" onPress={startPreview} loading={busy} disabled={!name.trim() || ingredients.length === 0} />
-      <ErrorText message={error} />
-    </ScrollView>
-  );
-}
-
-function Centered({ text }: { text: string }) {
-  return (
-    <View style={styles.center}>
-      <Text style={styles.body}>{text}</Text>
-    </View>
-  );
-}
-
-function Stepper({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (n: number) => void }) {
-  return (
-    <View style={styles.row}>
-      <Button title="−" variant="secondary" onPress={() => onChange(Math.max(min, value - 1))} disabled={value <= min} />
-      <Text style={styles.heading}>{value}</Text>
-      <Button title="+" variant="secondary" onPress={() => onChange(Math.min(max, value + 1))} disabled={value >= max} />
-    </View>
-  );
-}
-
-function Choice({ options, value, onChange }: { options: string[]; value: string; onChange: (v: string) => void }) {
-  return (
-    <View style={styles.wrap}>
-      {options.map((o) => (
-        <Text
-          key={o}
-          onPress={() => onChange(o)}
-          style={[styles.chip, o === value && styles.chipOn]}
-          accessibilityRole="button">
-          {o}
+          <Text style={styles.footerHint}>One video preview is used when rendering starts.</Text>
+        </View>
+      }>
+      <Card style={styles.summary}>
+        <View style={styles.summaryTop}>
+          <Artwork seed={dish.dishName} size={64} rounded={18} />
+          <View style={styles.flex}>
+            <Text style={styles.summaryKicker}>We think this is</Text>
+            <Text style={styles.summaryTitle} numberOfLines={2}>
+              {dish.dishName}
+            </Text>
+            <View style={styles.confidenceRow}>
+              <Pill
+                text={`${confidence}% match`}
+                tone={dish.confidence >= 0.7 ? 'good' : 'warn'}
+                icon="sparkles"
+              />
+              <Text style={styles.summaryMeta}>Base {dish.baseServings} servings</Text>
+            </View>
+          </View>
+        </View>
+        <Text style={styles.summaryBody}>
+          Check the name, servings and ingredients below. Everything you fix here is fed into the recipe and the film.
         </Text>
-      ))}
-    </View>
+      </Card>
+
+      <Card style={styles.nutrition}>
+        <View style={styles.nutritionHeader}>
+          <Text style={styles.cardTitle}>Per serving</Text>
+          <Text style={styles.cardCaption}>estimate</Text>
+        </View>
+        <View style={styles.statRow}>
+          <Stat value={Math.round(perServing.kcal)} unit="kcal" label="Energy" />
+          <View style={styles.statDivider} />
+          <Stat value={Math.round(perServing.proteinG)} unit="g" label="Protein" />
+          <View style={styles.statDivider} />
+          <Stat value={Math.round(perServing.fatG)} unit="g" label="Fat" />
+          <View style={styles.statDivider} />
+          <Stat value={Math.round(perServing.carbsG)} unit="g" label="Carbs" />
+        </View>
+      </Card>
+
+      <Card style={styles.card}>
+        <Text style={styles.cardTitle}>Recipe details</Text>
+        <Field label="Dish name" value={name} onChangeText={setName} maxLength={70} placeholder="Name this dish" />
+
+        <View style={styles.fieldRow}>
+          <View style={styles.flex}>
+            <Text style={styles.label}>Servings</Text>
+            <Stepper value={servings} min={options?.servings.min ?? 1} max={options?.servings.max ?? 12} onChange={setServings} />
+          </View>
+          <View style={styles.flex}>
+            <Text style={styles.label}>Units</Text>
+            <Segmented options={options?.units ?? ['US', 'Metric']} value={activeUnit} onChange={setUnit} />
+          </View>
+        </View>
+      </Card>
+
+      <Card style={styles.card}>
+        <View style={styles.cardHeader}>
+          <View style={styles.flex}>
+            <Text style={styles.cardTitle}>Ingredients</Text>
+            <Text style={styles.cardCaption}>Amounts scale to {servings} servings</Text>
+          </View>
+          <Pill text={`${ingredients.filter((i) => i.trim()).length}`} tone="accent" />
+        </View>
+
+        {ingredients.map((ing, index) => (
+          <View key={index} style={styles.ingredientRow}>
+            <View style={styles.ingredientIndex}>
+              <Text style={styles.ingredientIndexText}>{index + 1}</Text>
+            </View>
+            <Field
+              value={ing}
+              onChangeText={(text) => setIngredients((arr) => arr.map((item, i) => (i === index ? text : item)))}
+              placeholder="Ingredient"
+              maxLength={50}
+              style={styles.flex}
+            />
+            <Pressable
+              onPress={() => setIngredients((arr) => arr.filter((_, i) => i !== index))}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ingredient ${index + 1}`}
+              hitSlop={8}
+              style={({ pressed }) => [styles.removeButton, pressed && { opacity: 0.6 }]}>
+              <Ionicons name="close" size={16} color={colors.faint} />
+            </Pressable>
+          </View>
+        ))}
+
+        <Pressable
+          onPress={() => setIngredients((arr) => [...arr, ''])}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.addButton, pressed && { opacity: 0.7 }]}>
+          <Ionicons name="add" size={16} color={colors.accent} />
+          <Text style={styles.addText}>Add an ingredient</Text>
+        </Pressable>
+      </Card>
+
+      {dish.steps.length > 0 ? (
+        <Card style={styles.card}>
+          <View style={styles.cardHeader}>
+            <Text style={styles.cardTitle}>Method</Text>
+            <Text style={styles.cardCaption}>{dish.steps.length} steps</Text>
+          </View>
+          {dish.steps.map((step, index) => (
+            <View key={index} style={styles.stepRow}>
+              <View style={styles.stepNumber}>
+                <Text style={styles.stepNumberText}>{index + 1}</Text>
+              </View>
+              <View style={styles.flex}>
+                {step.title ? <Text style={styles.stepTitle}>{step.title}</Text> : null}
+                <Text style={styles.stepText}>{step.text}</Text>
+              </View>
+            </View>
+          ))}
+        </Card>
+      ) : null}
+
+      <SectionHeader title="Video style" caption="This shapes the storyboard and narration" />
+
+      <Card style={styles.card}>
+        <Text style={styles.label}>Kitchen mood</Text>
+        <View style={styles.chipWrap}>
+          {(options?.kitchens ?? []).map((option) => (
+            <Chip key={option} label={option} active={option === activeKitchen} onPress={() => setKitchen(option)} />
+          ))}
+        </View>
+
+        <Text style={styles.label}>Host</Text>
+        <View style={styles.chipWrap}>
+          {(options?.hosts ?? []).map((option) => (
+            <Chip key={option} label={option} active={option === activeHost} onPress={() => setHost(option)} />
+          ))}
+        </View>
+
+        <Text style={styles.label}>Narration voice</Text>
+        <View style={styles.chipWrap}>
+          {(options?.voices ?? []).map((option) => (
+            <Chip key={option} label={option} active={option === activeVoice} onPress={() => setVoice(option)} />
+          ))}
+        </View>
+
+        {!options ? <Text style={styles.cardCaption}>Loading style options…</Text> : null}
+      </Card>
+
+      <ErrorText message={error ?? optionsError} onRetry={optionsError ? retryOptions : undefined} />
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: space.lg, gap: space.md },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl, backgroundColor: colors.paper },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
-  heading: { fontSize: 20, fontWeight: '700', color: colors.ink, flexShrink: 1 },
-  body: { fontSize: 14, color: colors.ink, lineHeight: 20 },
-  note: { fontSize: 12, color: colors.muted },
-  label: { fontSize: 13, fontWeight: '600', color: colors.muted, marginTop: space.sm },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 10,
-    paddingHorizontal: space.md,
+  flex: { flex: 1 },
+  footer: { gap: space.xs },
+  footerHint: { ...type.tiny, color: colors.faint, textAlign: 'center', fontWeight: '500' },
+  summary: { gap: space.md },
+  summaryTop: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
+  summaryKicker: { ...type.kicker, color: colors.faint },
+  summaryTitle: { ...type.heading, color: colors.ink, marginTop: 2 },
+  confidenceRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: 6, flexWrap: 'wrap' },
+  summaryMeta: { ...type.tiny, color: colors.faint, fontWeight: '500' },
+  summaryBody: { ...type.small, color: colors.muted },
+  nutrition: { gap: space.lg },
+  nutritionHeader: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
+  cardTitle: { ...type.heading, color: colors.ink },
+  cardCaption: { ...type.small, color: colors.faint },
+  statRow: { flexDirection: 'row', alignItems: 'center' },
+  statDivider: { width: StyleSheet.hairlineWidth, height: 32, backgroundColor: colors.line, marginHorizontal: space.sm },
+  card: { gap: space.md },
+  fieldRow: { flexDirection: 'row', gap: space.lg, alignItems: 'flex-start' },
+  label: { ...type.tiny, color: colors.faint, textTransform: 'uppercase', letterSpacing: 0.8 },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  ingredientRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  ingredientIndex: {
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accentSoft,
+  },
+  ingredientIndexText: { ...type.tiny, color: colors.accent },
+  removeButton: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.cardHigh,
+  },
+  addButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
     paddingVertical: space.sm,
-    fontSize: 15,
-    color: colors.ink,
-    backgroundColor: colors.card,
+    borderRadius: radius.sm,
   },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: 1,
+  addText: { ...type.smallStrong, color: colors.accent },
+  stepRow: { flexDirection: 'row', gap: space.md, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  stepNumber: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.cardHigh,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
-    color: colors.ink,
-    overflow: 'hidden',
   },
-  chipOn: { backgroundColor: colors.soft, borderColor: colors.accent, color: colors.accentDark },
+  stepNumberText: { ...type.tiny, color: colors.accent },
+  stepTitle: { ...type.bodyStrong, color: colors.ink },
+  stepText: { ...type.small, color: colors.muted, marginTop: 2 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

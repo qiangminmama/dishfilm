@@ -2,12 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, space } from '../lib/theme';
+import { colors, radius, space, type } from '../lib/theme';
 
 /** The three primary destinations, matching the web prototype. */
 const TABS = [
   { href: '/', label: 'Create', icon: 'camera', outline: 'camera-outline' },
-  { href: '/library', label: 'Library', icon: 'bookmark', outline: 'bookmark-outline' },
+  { href: '/library', label: 'Library', icon: 'albums', outline: 'albums-outline' },
   { href: '/settings', label: 'Profile', icon: 'person', outline: 'person-outline' },
 ] as const;
 
@@ -32,11 +32,9 @@ export function BottomNav() {
               if (!active) router.navigate(tab.href);
             }}
             style={({ pressed }) => [styles.tab, pressed && !active && styles.pressed]}>
-            <Ionicons
-              name={active ? tab.icon : tab.outline}
-              size={24}
-              color={active ? colors.accent : colors.muted}
-            />
+            <View style={[styles.iconWrap, active && styles.iconWrapActive]}>
+              <Ionicons name={active ? tab.icon : tab.outline} size={21} color={active ? colors.accent : colors.muted} />
+            </View>
             <Text style={[styles.label, active && styles.labelActive]}>{tab.label}</Text>
           </Pressable>
         );
@@ -50,12 +48,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.line,
-    backgroundColor: colors.card,
+    backgroundColor: colors.bgElevated,
     paddingTop: space.sm,
-    paddingHorizontal: space.sm,
+    paddingHorizontal: space.md,
   },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 2 },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingVertical: 2 },
   pressed: { opacity: 0.6 },
-  label: { fontSize: 11, fontWeight: '600', color: colors.muted },
+  iconWrap: {
+    minWidth: 44,
+    height: 28,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconWrapActive: { backgroundColor: colors.accentSoft },
+  label: { ...type.tiny, color: colors.faint, fontWeight: '600' },
   labelActive: { color: colors.accent },
 });

@@ -1,25 +1,31 @@
 import { useCallback, useState } from 'react';
-import {
-  Alert,
-  Linking,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { deepLinkToSubscriptions } from 'expo-iap';
+import Constants from 'expo-constants';
 import { accountApi, authApi, billingApi } from '../api/endpoints';
 import type { BillingStatus, Me } from '../api/types';
-import { Button, Card, ErrorText, Pill } from '../components/ui';
+import {
+  Button,
+  Card,
+  Divider,
+  ErrorText,
+  Field,
+  ListRow,
+  Pill,
+  Screen,
+  Skeleton,
+  TopBar,
+  UsageMeter,
+} from '../components/ui';
 import { BILLING_SUPPORTED, PRO_PRODUCT_IDS } from '../lib/billing';
 import { messageFor } from '../lib/errors';
 import { IS_EXPO_GO } from '../lib/iap';
 import { PRIVACY_URL, TERMS_URL } from '../lib/legal';
 import { clearSession, ensureSession, saveToken } from '../lib/session';
-import { colors, radius, space } from '../lib/theme';
+import { colors, gradients, radius, space, type } from '../lib/theme';
 
 export default function Settings() {
   const [me, setMe] = useState<Me | null>(null);
@@ -130,46 +136,111 @@ export default function Settings() {
 
   const plan = status?.plan ?? me?.plan ?? 'free';
   const pro = plan === 'pro';
+  const version = Constants.expoConfig?.version ?? '1.0.0';
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <Text style={styles.kicker}>Account</Text>
-      <Text style={styles.title}>Plan and data</Text>
+    <Screen scroll header={<TopBar title="Profile" subtitle="Plan, recovery and legal" />}>
+      <View style={styles.profile}>
+        <LinearGradient
+          colors={[...gradients.ember]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.avatar}>
+          <Ionicons name="flame" size={30} color="#1A0E09" />
+        </LinearGradient>
+        <View style={styles.flex}>
+          <Text style={styles.name}>DishFilm account</Text>
+          <Text style={styles.userId} numberOfLines={1} selectable>
+            {me?.userId ?? 'Connecting to your studio…'}
+          </Text>
+        </View>
+        <Pill text={pro ? 'Pro' : 'Free'} tone={pro ? 'good' : 'neutral'} icon={pro ? 'sparkles' : undefined} />
+      </View>
 
       <ErrorText message={error} />
 
-      <Card>
-        <View style={styles.row}>
-          <Text style={styles.cardTitle}>DishFilm {pro ? 'Pro' : 'Free'}</Text>
-          <Pill text={pro ? 'Pro' : 'Free'} tone={pro ? 'good' : 'neutral'} />
+      <View style={styles.planCard}>
+        <LinearGradient
+          colors={pro ? ['#2A1B12', '#17130F'] : [...gradients.surface]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={styles.planGlow} />
+        <View style={styles.planHeader}>
+          <View style={styles.flex}>
+            <Text style={styles.planKicker}>{pro ? 'Active subscription' : 'Your plan'}</Text>
+            <Text style={styles.planTitle}>{pro ? 'DishFilm Pro' : 'DishFilm Free'}</Text>
+          </View>
+          <View style={[styles.planIcon, pro && { backgroundColor: 'rgba(243,194,122,0.14)' }]}>
+            <Ionicons name={pro ? 'sparkles' : 'leaf-outline'} size={20} color={pro ? colors.gold : colors.sage} />
+          </View>
         </View>
+
         {pro && status?.planExpiresAt ? (
-          <Text style={styles.body}>Active until {formatDate(status.planExpiresAt)}.</Text>
+          <Text style={styles.planBody}>Active until {formatDate(status.planExpiresAt)}.</Text>
         ) : (
-          <Text style={styles.body}>
+          <Text style={styles.planBody}>
             Free includes 3 previews, 10 photo analyses and 10 fridge scans each month. Pro raises them to 60, 200 and
             100.
           </Text>
         )}
-        {BILLING_SUPPORTED ? (
-          <>
-            {pro ? (
-              <Button title="Manage subscription" onPress={manage} />
-            ) : (
-              <Button title="Upgrade to Pro" onPress={() => router.push('/paywall')} />
-            )}
-            <Button title="Restore purchases" variant="secondary" onPress={() => router.push('/paywall')} />
-          </>
-        ) : (
-          <Text style={styles.body}>Subscriptions are available in the iOS app only.</Text>
-        )}
-      </Card>
 
-      <Card>
-        <Text style={styles.cardTitle}>Recovery code</Text>
+        {me ? (
+          <View style={styles.meters}>
+            <UsageMeter icon="videocam-outline" label="Video previews" used={me.previews.used} limit={me.previews.limit} />
+            <UsageMeter
+              icon="scan-outline"
+              label="Photo analyses"
+              used={me.recognitions.used}
+              limit={me.recognitions.limit}
+            />
+          </View>
+        ) : (
+          <View style={styles.meters}>
+            <Skeleton height={14} width="50%" />
+            <Skeleton height={6} />
+          </View>
+        )}
+
+        {BILLING_SUPPORTED ? (
+          <View style={styles.planActions}>
+            {pro ? (
+              <Button title="Manage subscription" variant="secondary" icon="settings-outline" size="sm" onPress={manage} />
+            ) : (
+              <Button
+                title="Upgrade to Pro"
+                icon="sparkles"
+                size="sm"
+                onPress={() => router.push('/paywall')}
+              />
+            )}
+            <Button
+              title="Restore purchases"
+              variant="ghost"
+              size="sm"
+              onPress={() => router.push('/paywall')}
+              style={styles.restoreButton}
+            />
+          </View>
+        ) : (
+          <Text style={styles.fine}>Subscriptions are available in the iOS app only.</Text>
+        )}
+      </View>
+
+      <Card style={styles.recovery}>
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionIcon}>
+            <Ionicons name="key-outline" size={17} color={colors.accent} />
+          </View>
+          <View style={styles.flex}>
+            <Text style={styles.sectionTitle}>Recovery code</Text>
+            <Text style={styles.sectionCaption}>Move this account to another device</Text>
+          </View>
+        </View>
+
         <Text style={styles.body}>
-          Use a recovery code to sign in to this account on another device. Each code works once and is shown only
-          once.
+          Each code works once and is shown only once. Create a code before you change phones.
         </Text>
 
         {recoveryCode ? (
@@ -177,49 +248,55 @@ export default function Settings() {
             <Text selectable style={styles.code}>
               {recoveryCode}
             </Text>
+            <Text style={styles.codeHint}>Tap and hold to copy</Text>
           </View>
         ) : null}
         {recoveryNotice ? <Text style={styles.notice}>{recoveryNotice}</Text> : null}
 
         <Button
           title={busy === 'recovery' ? 'Creating…' : recoveryCode ? 'Create a new code' : 'Create recovery code'}
+          variant="secondary"
           loading={busy === 'recovery'}
           disabled={busy !== null}
           onPress={createRecoveryCode}
         />
 
-        <Text style={styles.divider}>Restore this account on a new device</Text>
-        <TextInput
-          style={styles.input}
+        <Divider style={styles.divider} />
+
+        <Text style={styles.label}>Restore on this device</Text>
+        <Field
           value={codeInput}
           onChangeText={setCodeInput}
           placeholder="XXXX-XXXX-XXXX-XXXX"
-          placeholderTextColor={colors.muted}
           autoCapitalize="characters"
           autoCorrect={false}
           editable={busy === null}
         />
         <Button
           title={busy === 'recover' ? 'Restoring…' : 'Use recovery code'}
-          variant="secondary"
+          variant="ghost"
           loading={busy === 'recover'}
           disabled={busy !== null || !codeInput.trim()}
           onPress={recover}
         />
       </Card>
 
-      <Card>
-        <Text style={styles.cardTitle}>Legal</Text>
-        <Pressable onPress={() => open(TERMS_URL)} accessibilityRole="link">
-          <Text style={styles.link}>Terms of Use</Text>
-        </Pressable>
-        <Pressable onPress={() => open(PRIVACY_URL)} accessibilityRole="link">
-          <Text style={styles.link}>Privacy Policy</Text>
-        </Pressable>
+      <Card style={styles.rowsCard}>
+        <ListRow
+          icon="document-text-outline"
+          title="Terms of Use"
+          onPress={() => open(TERMS_URL)}
+        />
+        <ListRow
+          icon="shield-checkmark-outline"
+          title="Privacy Policy"
+          onPress={() => open(PRIVACY_URL)}
+        />
+        <ListRow icon="information-circle-outline" title="App version" value={version} last />
       </Card>
 
-      <Card>
-        <Text style={styles.cardTitle}>Delete account</Text>
+      <Card style={styles.dangerCard}>
+        <Text style={styles.dangerTitle}>Delete account</Text>
         <Text style={styles.body}>
           Permanently deletes this account and all of its data. This cannot be undone. Your App Store subscription
           stays active until you cancel it in the App Store.
@@ -227,12 +304,17 @@ export default function Settings() {
         <Button
           title={busy === 'delete' ? 'Deleting…' : 'Delete my account'}
           variant="danger"
+          icon="trash-outline"
           loading={busy === 'delete'}
           disabled={busy !== null}
           onPress={deleteAccount}
         />
       </Card>
-    </ScrollView>
+
+      <Pressable onPress={() => open(PRIVACY_URL)} accessibilityRole="link">
+        <Text style={styles.footer}>Made for small kitchens · Privacy</Text>
+      </Pressable>
+    </Screen>
   );
 }
 
@@ -242,31 +324,79 @@ function formatDate(value: string): string {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: space.xl, gap: space.lg, paddingBottom: 48 },
-  kicker: { color: colors.accent, fontWeight: '700', textTransform: 'uppercase', fontSize: 12, letterSpacing: 1 },
-  title: { fontSize: 30, fontWeight: '700', color: colors.ink },
-  cardTitle: { fontSize: 18, fontWeight: '700', color: colors.ink },
-  body: { fontSize: 15, color: colors.muted, lineHeight: 22 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  flex: { flex: 1 },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  avatar: {
+    width: 60,
+    height: 60,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  name: { ...type.heading, color: colors.ink },
+  userId: { ...type.small, color: colors.faint, marginTop: 2 },
+  planCard: {
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.lineStrong,
+    padding: space.lg,
+    gap: space.lg,
+    overflow: 'hidden',
+  },
+  planGlow: {
+    position: 'absolute',
+    width: 180,
+    height: 180,
+    borderRadius: 90,
+    backgroundColor: 'rgba(255,122,69,0.12)',
+    right: -70,
+    top: -90,
+  },
+  planHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
+  planKicker: { ...type.kicker, color: colors.gold },
+  planTitle: { ...type.title, color: colors.ink, marginTop: 2 },
+  planIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(169,183,139,0.12)',
+  },
+  planBody: { ...type.small, color: colors.muted },
+  meters: { gap: space.md },
+  planActions: { gap: space.xs, alignItems: 'stretch' },
+  restoreButton: { alignSelf: 'center' },
+  fine: { ...type.small, color: colors.faint },
+  recovery: { gap: space.md },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  sectionIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accentSoft,
+  },
+  sectionTitle: { ...type.bodyStrong, color: colors.ink },
+  sectionCaption: { ...type.tiny, color: colors.faint, marginTop: 1 },
+  body: { ...type.small, color: colors.muted, lineHeight: 20 },
   codeBox: {
-    backgroundColor: colors.soft,
-    borderRadius: radius.sm,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-  },
-  code: { fontSize: 20, letterSpacing: 2, fontWeight: '700', color: colors.ink, textAlign: 'center' },
-  notice: { fontSize: 13, color: colors.good, lineHeight: 19 },
-  divider: { marginTop: space.sm, fontSize: 13, fontWeight: '600', color: colors.ink },
-  input: {
-    minHeight: 50,
-    borderWidth: 1,
-    borderColor: colors.line,
+    backgroundColor: colors.cardHigh,
     borderRadius: radius.md,
-    paddingHorizontal: space.md,
-    backgroundColor: colors.card,
-    color: colors.ink,
-    fontSize: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.lineStrong,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    gap: 2,
   },
-  link: { color: colors.accent, fontSize: 15, fontWeight: '600', paddingVertical: 4 },
+  code: { ...type.heading, color: colors.accent, letterSpacing: 2, textAlign: 'center' },
+  codeHint: { ...type.tiny, color: colors.faint, textAlign: 'center', fontWeight: '500' },
+  notice: { ...type.small, color: colors.good },
+  divider: { marginVertical: space.xs },
+  label: { ...type.tiny, color: colors.faint, textTransform: 'uppercase', letterSpacing: 0.8 },
+  rowsCard: { paddingHorizontal: space.lg, paddingVertical: 0, gap: 0 },
+  dangerCard: { gap: space.md, borderColor: 'rgba(255,111,97,0.28)' },
+  dangerTitle: { ...type.bodyStrong, color: colors.bad },
+  footer: { ...type.tiny, color: colors.faint, textAlign: 'center', fontWeight: '500', paddingBottom: space.lg },
 });

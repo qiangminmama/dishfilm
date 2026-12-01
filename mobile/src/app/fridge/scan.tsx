@@ -1,13 +1,17 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { fridgeApi } from '../../api/endpoints';
 import type { FridgeScannedItem, FridgeScanView } from '../../api/types';
-import { Button, Card, ErrorText } from '../../components/ui';
+import { ProcessingOverlay } from '../../components/ProcessingOverlay';
+import { Button, Card, ErrorText, Field, Pill, Screen, TopBar } from '../../components/ui';
+import { categoryEmoji } from '../../lib/art';
 import { messageFor } from '../../lib/errors';
 import { pickFromCamera, pickFromLibrary, type PickedImage } from '../../lib/pickImage';
-import { colors, space } from '../../lib/theme';
+import { colors, radius, space, type } from '../../lib/theme';
 
 type Draft = FridgeScannedItem & { keep: boolean };
 
@@ -38,14 +42,14 @@ export default function Scan() {
   }
 
   async function readFridge() {
-    if (!photo) return;
+    if (!photo || busy) return;
     setBusy(true);
     setError(null);
     try {
       const result = await fridgeApi.scan(photo.uri, photo.mime);
       setScan(result);
       if (result.status === 'succeeded') {
-        setDrafts(result.items.map((i) => ({ ...i, keep: true })));
+        setDrafts(result.items.map((item) => ({ ...item, keep: true })));
       } else {
         setError(result.error ?? 'We could not read this photo. Try again with better light.');
       }
@@ -59,8 +63,12 @@ export default function Scan() {
   async function save() {
     if (!scan) return;
     const items = drafts
-      .filter((d) => d.keep && d.name.trim())
-      .map((d) => ({ name: d.name.trim(), category: d.category, quantity: d.quantity.trim() || '1' }));
+      .filter((draft) => draft.keep && draft.name.trim())
+      .map((draft) => ({
+        name: draft.name.trim(),
+        category: draft.category,
+        quantity: draft.quantity.trim() || '1',
+      }));
     if (items.length === 0) {
       setError('Keep at least one item to save.');
       return;
@@ -77,92 +85,245 @@ export default function Scan() {
     }
   }
 
-  function update(i: number, patch: Partial<Draft>) {
-    setDrafts((arr) => arr.map((d, j) => (j === i ? { ...d, ...patch } : d)));
+  function update(index: number, patch: Partial<Draft>) {
+    setDrafts((arr) => arr.map((draft, i) => (i === index ? { ...draft, ...patch } : draft)));
   }
 
-  return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <Card>
-        {photo ? (
-          <Image source={{ uri: photo.uri }} style={styles.photo} contentFit="cover" />
-        ) : (
-          <View style={styles.empty}>
-            <Text style={styles.muted}>No photo yet</Text>
-          </View>
-        )}
-      </Card>
+  const kept = drafts.filter((draft) => draft.keep && draft.name.trim()).length;
 
-      <Button
-        title={picking === 'camera' ? 'Opening camera…' : 'Take a photo'}
-        variant="secondary"
-        onPress={() => choose('camera')}
-        disabled={busy || picking !== null}
-        loading={picking === 'camera'}
-      />
-      <Button
-        title={picking === 'library' ? 'Opening photos…' : 'Choose from library'}
-        variant="secondary"
+  return (
+    <Screen
+      scroll
+      header={<TopBar title="Scan fridge" subtitle="Check before saving" back />}
+      footer={
+        drafts.length > 0 ? (
+          <Button
+            title={kept === 0 ? 'Keep at least one item' : `Save ${kept} item${kept === 1 ? '' : 's'}`}
+            size="lg"
+            icon="checkmark-circle"
+            onPress={save}
+            loading={busy}
+            disabled={kept === 0}
+          />
+        ) : undefined
+      }>
+      <Pressable
         onPress={() => choose('library')}
         disabled={busy || picking !== null}
-        loading={picking === 'library'}
-      />
-      <Button
-        title="Read my fridge"
-        onPress={readFridge}
-        disabled={!photo || busy || picking !== null}
-        loading={busy && !scan}
-      />
+        accessibilityRole="button"
+        accessibilityLabel="Choose a fridge photo"
+        style={({ pressed }) => [styles.stage, pressed && { opacity: 0.9 }]}>
+        {photo ? (
+          <>
+            <Image source={{ uri: photo.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+            <LinearGradient colors={['transparent', 'rgba(7,6,5,0.66)']} style={styles.stageScrim}>
+              <View style={styles.stageBadge}>
+                <Ionicons name="camera" size={13} color={colors.ink} />
+                <Text style={styles.stageBadgeText}>Tap to replace photo</Text>
+              </View>
+            </LinearGradient>
+          </>
+        ) : (
+          <View style={styles.stageEmpty}>
+            <View style={styles.stageIcon}>
+              <Ionicons name="snow-outline" size={28} color={colors.sage} />
+            </View>
+            <Text style={styles.stageTitle}>Show us the shelf</Text>
+            <Text style={styles.stageBody}>One clear photo of your fridge is enough. Labels help us read dates.</Text>
+          </View>
+        )}
+      </Pressable>
+
+      <View style={styles.sourceRow}>
+        <SourceButton
+          icon="camera-outline"
+          label={picking === 'camera' ? 'Opening…' : 'Camera'}
+          onPress={() => choose('camera')}
+          disabled={busy || picking !== null}
+        />
+        <SourceButton
+          icon="albums-outline"
+          label={picking === 'library' ? 'Opening…' : 'Library'}
+          onPress={() => choose('library')}
+          disabled={busy || picking !== null}
+        />
+      </View>
+
+      {drafts.length === 0 ? (
+        <Button
+          title="Read my fridge"
+          size="lg"
+          icon="scan"
+          onPress={readFridge}
+          disabled={!photo || busy || picking !== null}
+        />
+      ) : null}
 
       <ErrorText message={error} />
 
-      {drafts.length > 0 ? (
-        <Card>
-          <Text style={styles.heading}>Check what we found</Text>
-          <Text style={styles.muted}>
-            Edit names or quantities, and untick anything that is wrong. Nothing is saved until you confirm.
-          </Text>
-          {drafts.map((d, i) => (
-            <View key={i} style={[styles.draft, !d.keep && styles.dropped]}>
-              <TextInput style={styles.input} value={d.name} onChangeText={(t) => update(i, { name: t })} maxLength={50} />
-              <TextInput
-                style={styles.input}
-                value={d.quantity}
-                onChangeText={(t) => update(i, { quantity: t })}
+      {drafts.length === 0 ? (
+        <Card style={styles.tips}>
+          <View style={styles.tipRow}>
+            <Ionicons name="sunny-outline" size={17} color={colors.gold} />
+            <Text style={styles.tipText}>Open the door or use the light inside — avoid flash glare.</Text>
+          </View>
+          <View style={styles.tipRow}>
+            <Ionicons name="list-outline" size={17} color={colors.gold} />
+            <Text style={styles.tipText}>One shelf per photo reads more accurately than the whole fridge.</Text>
+          </View>
+          <View style={styles.tipRow}>
+            <Ionicons name="shield-checkmark-outline" size={17} color={colors.gold} />
+            <Text style={styles.tipText}>Nothing is saved until you confirm the list below.</Text>
+          </View>
+        </Card>
+      ) : (
+        <Card style={styles.reviewCard}>
+          <View style={styles.reviewHeader}>
+            <View style={styles.flex}>
+              <Text style={styles.reviewTitle}>Found {drafts.length} items</Text>
+              <Text style={styles.reviewCaption}>Untick anything that is wrong, or fix the name and amount.</Text>
+            </View>
+            <Pill text={`${kept} kept`} tone="accent" />
+          </View>
+
+          {drafts.map((draft, index) => (
+            <View key={index} style={[styles.draft, !draft.keep && styles.dropped]}>
+              <Pressable
+                onPress={() => update(index, { keep: !draft.keep })}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: draft.keep }}
+                accessibilityLabel={`Keep ${draft.name || 'item'}`}
+                hitSlop={8}
+                style={({ pressed }) => [styles.checkbox, draft.keep && styles.checkboxOn, pressed && { opacity: 0.7 }]}>
+                {draft.keep ? <Ionicons name="checkmark" size={14} color="#1A0E09" /> : null}
+              </Pressable>
+              <Text style={styles.draftEmoji}>{categoryEmoji(draft.category)}</Text>
+              <View style={styles.flex}>
+                <Field
+                  value={draft.name}
+                  onChangeText={(text) => update(index, { name: text })}
+                  placeholder="Item name"
+                  maxLength={50}
+                />
+                <Text style={styles.draftCategory}>{draft.category}</Text>
+              </View>
+              <Field
+                value={draft.quantity}
+                onChangeText={(text) => update(index, { quantity: text })}
+                placeholder="qty"
                 maxLength={40}
-                placeholder="quantity"
-                placeholderTextColor={colors.muted}
+                style={styles.qty}
               />
-              <Text style={styles.toggle} onPress={() => update(i, { keep: !d.keep })} accessibilityRole="button">
-                {d.keep ? 'Keep this item' : 'Left out'}
-              </Text>
             </View>
           ))}
-          <Button title="Save to fridge" onPress={save} loading={busy} />
         </Card>
-      ) : null}
-    </ScrollView>
+      )}
+
+      <ProcessingOverlay
+        visible={busy && !scan}
+        title="Checking the shelves"
+        steps={['Uploading the photo', 'Reading labels', 'Counting quantities', 'Estimating dates']}
+      />
+    </Screen>
+  );
+}
+
+function SourceButton({
+  icon,
+  label,
+  onPress,
+  disabled,
+}: {
+  icon: 'camera-outline' | 'albums-outline';
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.source, pressed && { opacity: 0.75 }, disabled && { opacity: 0.5 }]}>
+      <Ionicons name={icon} size={17} color={colors.ink} />
+      <Text style={styles.sourceText}>{label}</Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: space.lg, gap: space.md },
-  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: 10, backgroundColor: colors.soft },
-  empty: { width: '100%', aspectRatio: 4 / 3, borderRadius: 10, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
-  muted: { color: colors.muted, fontSize: 13 },
-  heading: { fontSize: 17, fontWeight: '700', color: colors.ink },
-  draft: { gap: space.sm, paddingVertical: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
-  dropped: { opacity: 0.45 },
-  input: {
+  flex: { flex: 1 },
+  stage: {
+    width: '100%',
+    aspectRatio: 4 / 3,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 10,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    fontSize: 15,
-    color: colors.ink,
-    backgroundColor: colors.card,
   },
-  toggle: { color: colors.accentDark, fontWeight: '600', fontSize: 14 },
+  stageScrim: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'flex-end', padding: space.lg },
+  stageBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(11,10,9,0.7)',
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  stageBadgeText: { ...type.tiny, color: colors.ink },
+  stageEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xs, padding: space.xl },
+  stageIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(169,183,139,0.12)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(169,183,139,0.3)',
+    marginBottom: space.sm,
+  },
+  stageTitle: { ...type.heading, color: colors.ink },
+  stageBody: { ...type.small, color: colors.muted, textAlign: 'center', maxWidth: 260 },
+  sourceRow: { flexDirection: 'row', gap: space.md },
+  source: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    height: 46,
+    borderRadius: radius.md,
+    backgroundColor: colors.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+  },
+  sourceText: { ...type.smallStrong, color: colors.ink },
+  tips: { gap: space.md },
+  tipRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  tipText: { ...type.small, color: colors.muted, flex: 1 },
+  reviewCard: { gap: space.lg },
+  reviewHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
+  reviewTitle: { ...type.heading, color: colors.ink },
+  reviewCaption: { ...type.small, color: colors.muted, marginTop: 2 },
+  draft: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  dropped: { opacity: 0.4 },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.cardHigh,
+    borderWidth: 1,
+    borderColor: colors.line,
+    marginTop: space.md,
+  },
+  checkboxOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  draftEmoji: { fontSize: 18, marginTop: space.md + 2 },
+  draftCategory: { ...type.tiny, color: colors.faint, marginTop: 3, fontWeight: '500' },
+  qty: { width: 78, marginTop: 0 },
 });

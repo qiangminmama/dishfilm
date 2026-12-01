@@ -1,12 +1,14 @@
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { billingApi } from '../api/endpoints';
 import type { BillingStatus } from '../api/types';
-import { Button, Card } from '../components/ui';
+import { Button, Card, Screen, TopBar } from '../components/ui';
 import NativePaywall from '../components/NativePaywall';
 import { IS_EXPO_GO } from '../lib/iap';
-import { colors, space } from '../lib/theme';
+import { colors, gradients, radius, space, type } from '../lib/theme';
 
 /**
  * Expo Go does not include the expo-iap native module, so the real paywall
@@ -18,6 +20,12 @@ export default function Paywall() {
   return <NativePaywall />;
 }
 
+const PRO_FEATURES = [
+  { icon: 'videocam-outline' as const, value: '60', label: 'video previews a month' },
+  { icon: 'scan-outline' as const, value: '200', label: 'photo analyses a month' },
+  { icon: 'snow-outline' as const, value: '100', label: 'fridge scans a month' },
+];
+
 function ExpoGoPaywall() {
   const [status, setStatus] = useState<BillingStatus | null>(null);
 
@@ -28,41 +36,107 @@ function ExpoGoPaywall() {
   );
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <Text style={styles.kicker}>DishFilm Pro</Text>
-      <Text style={styles.title}>Preview mode</Text>
-      <Text style={styles.lead}>
-        You are running the app inside Expo Go, which cannot open App Store purchases. Everything else in the app
-        works normally with the free plan.
-      </Text>
-
-      <Card>
-        <Text style={styles.cardTitle}>Why can&apos;t I subscribe?</Text>
-        <Text style={styles.body}>
-          In-app purchases need DishFilm&apos;s own iOS build. Install the standalone build to buy, restore or manage a
-          subscription. Your account and plan here are {status ? status.plan.toUpperCase() : 'loading…'}.
+    <Screen scroll header={<TopBar title="DishFilm Pro" back />}>
+      <View style={styles.hero}>
+        <LinearGradient
+          colors={[...gradients.emberDeep]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={styles.heroGlow} />
+        <View style={styles.heroIcon}>
+          <Ionicons name="sparkles" size={24} color="#1A0E09" />
+        </View>
+        <Text style={styles.heroKicker}>Preview mode</Text>
+        <Text style={styles.heroTitle}>Look around Free.</Text>
+        <Text style={styles.heroBody}>
+          You are running the app inside Expo Go, which cannot open App Store purchases. Every other feature works
+          normally on the free plan.
         </Text>
+        <View style={styles.heroBadge}>
+          <Text style={styles.heroBadgeText}>{status ? `Plan: ${status.plan.toUpperCase()}` : 'Checking plan…'}</Text>
+        </View>
+      </View>
+
+      <Card style={styles.card}>
+        <Text style={styles.cardTitle}>What Pro unlocks</Text>
+        {PRO_FEATURES.map((feature) => (
+          <View key={feature.label} style={styles.feature}>
+            <View style={styles.featureIcon}>
+              <Ionicons name={feature.icon} size={17} color={colors.accent} />
+            </View>
+            <Text style={styles.featureValue}>{feature.value}</Text>
+            <Text style={styles.featureLabel}>{feature.label}</Text>
+          </View>
+        ))}
       </Card>
 
-      <Card>
-        <Text style={styles.cardTitle}>What Pro includes</Text>
+      <Card style={styles.card}>
+        <Text style={styles.cardTitle}>Why can&apos;t I subscribe here?</Text>
         <Text style={styles.body}>
-          60 monthly previews, 200 photo analyses and 100 fridge scans per month, with the same automatic renewal
-          and cancel-anytime rules as the App Store listing.
+          In-app purchases need DishFilm&apos;s own iOS build. Install the standalone build to buy, restore or manage a
+          subscription. Any subscription you buy there also applies here.
         </Text>
       </Card>
 
       <Button title="Back" variant="secondary" onPress={() => router.back()} />
-    </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: space.xl, gap: space.lg, paddingBottom: 48 },
-  kicker: { color: colors.accent, fontWeight: '700', textTransform: 'uppercase', fontSize: 12, letterSpacing: 1 },
-  title: { fontSize: 30, fontWeight: '700', color: colors.ink },
-  lead: { fontSize: 16, color: colors.muted, lineHeight: 23 },
-  cardTitle: { fontSize: 18, fontWeight: '700', color: colors.ink },
-  body: { fontSize: 15, color: colors.muted, lineHeight: 22 },
+  hero: {
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    padding: space.xl,
+    gap: space.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,160,107,0.35)',
+  },
+  heroGlow: {
+    position: 'absolute',
+    width: 180,
+    height: 180,
+    borderRadius: 90,
+    backgroundColor: 'rgba(255,242,226,0.18)',
+    right: -60,
+    top: -80,
+  },
+  heroIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(26,14,9,0.18)',
+    marginBottom: space.sm,
+  },
+  heroKicker: { ...type.kicker, color: '#4B1D0B' },
+  heroTitle: { ...type.title, color: '#1A0E09' },
+  heroBody: { ...type.small, color: 'rgba(26,14,9,0.78)', lineHeight: 20, marginBottom: space.sm },
+  heroBadge: {
+    alignSelf: 'flex-start',
+    borderRadius: radius.pill,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    backgroundColor: 'rgba(26,14,9,0.16)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(26,14,9,0.28)',
+  },
+  heroBadgeText: { ...type.tiny, color: '#1A0E09' },
+  card: { gap: space.md },
+  cardTitle: { ...type.heading, color: colors.ink },
+  body: { ...type.small, color: colors.muted, lineHeight: 20 },
+  feature: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  featureIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accentSoft,
+  },
+  featureValue: { ...type.heading, color: colors.ink, minWidth: 40 },
+  featureLabel: { ...type.small, color: colors.muted, flex: 1 },
 });
