@@ -52,6 +52,12 @@ export const gradients = {
 
 export const radius = { sm: 10, md: 16, lg: 22, xl: 28, pill: 999 };
 
+/**
+ * Phone-first screens stay readable on iPad by capping the content column and
+ * centring it, like a magazine edition rather than a stretched phone.
+ */
+export const layout = { maxContentWidth: 760 };
+
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 };
 
 /** Type scale (size / lineHeight / weight / optional tracking). */

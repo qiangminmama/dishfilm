@@ -8,7 +8,7 @@ import type { PreviewView } from '../api/types';
 import { Artwork, EmptyState, ErrorText, Screen, Skeleton, TopBar } from '../components/ui';
 import { shortDate, statusMeta } from '../lib/art';
 import { messageFor } from '../lib/errors';
-import { colors, radius, space, type } from '../lib/theme';
+import { colors, layout, radius, space, type } from '../lib/theme';
 
 const GAP = space.md;
 const PAGE = space.xl;
@@ -18,8 +18,10 @@ export default function Library() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { width } = useWindowDimensions();
-  const columns = width >= 700 ? 3 : 2;
-  const cardWidth = (width - PAGE * 2 - GAP * (columns - 1)) / columns;
+  // The Screen column is capped on tablets, so lay the grid out against the same width.
+  const pageWidth = Math.min(width, layout.maxContentWidth);
+  const columns = pageWidth >= 560 ? 3 : 2;
+  const cardWidth = (pageWidth - PAGE * 2 - GAP * (columns - 1)) / columns;
 
   const load = useCallback(() => {
     setLoading(true);

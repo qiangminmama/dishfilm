@@ -19,7 +19,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { coverFor } from '../lib/art';
-import { colors, gradients, radius, shadow, space, type } from '../lib/theme';
+import { colors, gradients, layout, radius, shadow, space, type } from '../lib/theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -54,11 +54,11 @@ export function Screen({
           {children}
         </ScrollView>
       ) : (
-        <View style={[styles.flex, contentContainerStyle]}>{children}</View>
+        <View style={[styles.flex, styles.body, contentContainerStyle]}>{children}</View>
       )}
       {footer ? (
         <SafeAreaView edges={['bottom']} style={styles.footer}>
-          {footer}
+          <View style={styles.footerInner}>{footer}</View>
         </SafeAreaView>
       ) : null}
     </SafeAreaView>
@@ -728,16 +728,32 @@ export function Sheet({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: colors.bg },
-  scrollContent: { padding: space.xl, paddingBottom: space.xxl, gap: space.lg },
+  scrollContent: {
+    padding: space.xl,
+    paddingBottom: space.xxl,
+    gap: space.lg,
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+    alignSelf: 'center',
+  },
+  body: { width: '100%', maxWidth: layout.maxContentWidth, alignSelf: 'center' },
   footer: {
-    paddingHorizontal: space.xl,
     paddingTop: space.md,
     paddingBottom: space.md,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.line,
     backgroundColor: colors.bgElevated,
   },
+  footerInner: {
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+    alignSelf: 'center',
+    paddingHorizontal: space.xl,
+  },
   topBar: {
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+    alignSelf: 'center',
     minHeight: 52,
     paddingHorizontal: space.lg,
     flexDirection: 'row',

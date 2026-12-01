@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, radius, space, type } from '../lib/theme';
+import { colors, layout, radius, space, type } from '../lib/theme';
 
 /** The three primary destinations, matching the web prototype. */
 const TABS = [
@@ -19,8 +19,9 @@ export function BottomNav() {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.sm) }]}>
-      {TABS.map((tab) => {
+    <View style={styles.outer}>
+      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.sm) }]}>
+        {TABS.map((tab) => {
         const active = tab.href === '/' ? pathname === '/' || pathname === '/index' : pathname.startsWith(tab.href);
         return (
           <Pressable
@@ -39,16 +40,22 @@ export function BottomNav() {
           </Pressable>
         );
       })}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    flexDirection: 'row',
+  outer: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.line,
     backgroundColor: colors.bgElevated,
+  },
+  bar: {
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+    alignSelf: 'center',
+    flexDirection: 'row',
     paddingTop: space.sm,
     paddingHorizontal: space.md,
   },
