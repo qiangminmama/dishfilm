@@ -83,14 +83,16 @@ export function Screen({
   return (
     <View style={styles.screen}>
       <LinearGradient
-        colors={['#16110D', '#080706', '#050404']}
+        colors={['#191411', '#0D0A08', '#070606']}
         locations={[0, 0.42, 1]}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
-      <View pointerEvents="none" style={styles.ambientTop} />
-      <View pointerEvents="none" style={styles.ambientTopSoft} />
-      <View pointerEvents="none" style={styles.ambientBottom} />
+      <View pointerEvents="none" style={styles.ambientClip}>
+        <View style={styles.ambientTop} />
+        <View style={styles.ambientTopSoft} />
+        <View style={styles.ambientBottom} />
+      </View>
       <SafeAreaView edges={['top']} style={[styles.flex, style]}>
         {header}
         {scroll ? (
@@ -816,6 +818,14 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   glassBase: { backgroundColor: 'rgba(20,17,14,0.38)' },
   screen: { flex: 1, backgroundColor: colors.bg },
+  ambientClip: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    overflow: 'hidden',
+  },
   ambientTop: {
     position: 'absolute',
     top: -210,
@@ -823,7 +833,7 @@ const styles = StyleSheet.create({
     width: 440,
     height: 440,
     borderRadius: 220,
-    backgroundColor: 'rgba(255,122,69,0.16)',
+    backgroundColor: 'rgba(255,148,92,0.13)',
   },
   ambientTopSoft: {
     position: 'absolute',
@@ -841,7 +851,7 @@ const styles = StyleSheet.create({
     width: 480,
     height: 480,
     borderRadius: 240,
-    backgroundColor: 'rgba(255,122,69,0.08)',
+    backgroundColor: 'rgba(255,110,60,0.09)',
   },
   scrollContent: {
     padding: space.xl,

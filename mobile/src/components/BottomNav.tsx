@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.glassLine,
-    backgroundColor: 'rgba(20,17,14,0.6)',
+    backgroundColor: 'rgba(24,29,49,0.32)',
     padding: 6,
     gap: 4,
     overflow: 'hidden',
@@ -148,6 +148,6 @@ const styles = StyleSheet.create({
   },
   iconRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dot: { width: 3, height: 3, borderRadius: 2, backgroundColor: colors.accent },
-  label: { ...type.tiny, color: colors.faint, fontWeight: '600' },
+  label: { ...type.tiny, color: colors.muted, fontWeight: '600' },
   labelActive: { color: colors.accent },
 });

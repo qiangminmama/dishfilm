@@ -3,14 +3,15 @@
     "name": "DishFilm",
     "slug": "dishfilm",
     "scheme": "dishfilm",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
+    "backgroundColor": "#070606",
     "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.dishfilm.app",
-      "buildNumber": "10",
+      "buildNumber": "11",
       "config": {
         "usesNonExemptEncryption": false
       },
@@ -24,7 +25,7 @@
     },
     "android": {
       "package": "com.dishfilm.app",
-      "versionCode": 10,
+      "versionCode": 11,
       "adaptiveIcon": {
         "backgroundColor": "#0B0A09",
         "foregroundImage": "./assets/android-icon-foreground.png",

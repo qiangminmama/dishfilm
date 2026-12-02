@@ -40,7 +40,20 @@ jobs:
 
       - name: Install CocoaPods
         working-directory: mobile/ios
-        run: pod install --repo-update
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The CocoaPods CDN occasionally 5xxs on a cold runner; retry a clean install.
+          for attempt in 1 2 3; do
+            echo "pod install attempt $attempt"
+            if pod install --repo-update; then
+              exit 0
+            fi
+            echo "pod install failed on attempt $attempt, cleaning and retrying"
+            rm -rf Pods Podfile.lock
+            sleep 15
+          done
+          exit 1
 
       - name: Build app (unsigned)
         working-directory: mobile/ios

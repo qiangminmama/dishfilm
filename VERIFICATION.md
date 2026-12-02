@@ -53,8 +53,16 @@ Not yet generated:
 - Verified end-to-end against `https://scoil3.com/dishfilm-api`: anonymous session → status `free` → `POST /v1/billing/dev-grant {days:30}` returns `204` → status becomes `pro` until `2027-01-01`.
 - `npx tsc --noEmit` and `npx expo lint` both pass with no errors.
 - `npx expo export --platform ios` bundles successfully and includes both sample films (45 assets).
-- App version bumped to `1.1.0`, iOS `buildNumber` `10`, Android `versionCode` `10`.
+- App version `1.1.1`, iOS `buildNumber` `11`, Android `versionCode` `11`; root `backgroundColor` `#070606` so there is no white flash behind transitions.
 - iOS unsigned IPA builds triggered from `ios-build`: run `46861228310` (`b91b785`) and run `46863612844` (`049824f`).
+
+### Polish pass — warm palette, paused film, layout overflow
+
+- The screen wash is now warm cinema black (`#191411 → #0D0A08 → #070606`) with ember/gold ambient glows instead of the old blue-violet wash. Frosted tints, hairlines and the sheen gradient follow the same warm palette.
+- Ambient glows sit inside an `overflow: hidden` layer, so decorative light can no longer widen the layout.
+- `FilmPlayer` treats `readyToPlay` as loaded, not only the first rendered frame. Autoplay can be blocked (web, iOS Low Power Mode); before this the “Loading film…” overlay covered the play button forever.
+- Verified the web build in the in-app browser at a 912 px viewport: no horizontal overflow (`scrollWidth === clientWidth`), 7 live `backdrop-filter` glass layers, warm screen background, and all screens render without console errors — Home, sample film (video 1080×1920, 30.56 s, `readyState 4`), paywall, library empty state, profile.
+- Verified the sideload unlock path in that same build: tapping **Unlock Pro for 30 days** posts `/v1/billing/dev-grant`, returns 204 and the paywall flips to “Your studio is unlocked”.
 
 ### Locally packaged IPA (available now, independent of CI queue)
 
@@ -67,11 +75,12 @@ bundle was also packaged by hand from the same source tree:
   CI-built unsigned IPA, which already links every native module the new JS uses
   (`ExpoBlur`, `ExpoVideo`, `OpenIAP`/`ExpoIap`, `ExpoSecureStore`,
   `ExpoImagePicker`, `ExpoLocalization`).
-- `Info.plist` and `EXConstants.bundle/app.config` were updated to `1.1.0` / build `10`,
+- `Info.plist` and `EXConstants.bundle/app.config` were updated to `1.1.1` / build `11`,
   so the Profile screen and `Constants.expoConfig` report the new version.
-- Output: `build-out/DishFilm-1.1.0-unsigned.ipa` (30.3 MB, 270 entries, `unzip -t` clean).
-  Verified inside the IPA: both sample films, 19 icon fonts, production API URL
-  inlined, no `192.168.1.8` LAN URL, bundle identifier `com.dishfilm.app`.
+- Output: `build-out/DishFilm-1.1.1-unsigned.ipa` (30.3 MB, 270 entries, `unzip -t` clean),
+  copied to `DishFilm-unsigned.ipa` for sideloading. Verified inside the IPA: both sample
+  films, 19 icon fonts, production API URL inlined, no `192.168.1.8` LAN URL,
+  bundle identifier `com.dishfilm.app`.
 
 Security note: `BILLING_DEV_GRANT=true` is only for sideload/demo testing. Set it back to `false` and recreate the API container before a public App Store release.
 

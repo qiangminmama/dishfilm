@@ -10,7 +10,7 @@
  */
 
 export const colors = {
-  // Surfaces
+  // Surfaces — warm cinema black, so food photography and ember light stay warm
   bg: '#070606',
   bgElevated: '#0E0C0A',
   card: '#14100D',
@@ -18,11 +18,11 @@ export const colors = {
   soft: '#251F19',
   paper: '#070606', // legacy alias
 
-  // Frosted glass surfaces
-  glass: 'rgba(28,23,19,0.52)',
-  glassStrong: 'rgba(40,34,28,0.64)',
+  // Frosted glass surfaces — warm translucent tints, never blue-grey
+  glass: 'rgba(38,32,26,0.38)',
+  glassStrong: 'rgba(58,48,40,0.52)',
   glassDeep: 'rgba(16,13,11,0.66)',
-  glassLine: 'rgba(255,255,255,0.12)',
+  glassLine: 'rgba(255,240,226,0.22)',
   glassLineSoft: 'rgba(255,255,255,0.07)',
   glassHighlight: 'rgba(255,255,255,0.09)',
 
@@ -30,7 +30,7 @@ export const colors = {
   ink: '#FBF7F1',
   inkDim: '#E3DACD',
   muted: '#A89C8E',
-  faint: '#6F6559',
+  faint: '#8F857A',
 
   // Lines
   line: '#2A231D',
@@ -66,7 +66,7 @@ export const gradients = {
   mint: ['#7BE7B4', '#2E9E75'] as const,
   night: ['#14110E', '#070606'] as const,
   gold: ['#F7D79B', '#C99448'] as const,
-  sheen: ['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.03)', 'rgba(0,0,0,0.10)'] as const,
+  sheen: ['rgba(255,238,218,0.22)', 'rgba(255,255,255,0.04)', 'rgba(255,168,120,0.07)'] as const,
   glassEdge: ['rgba(255,255,255,0.22)', 'rgba(255,255,255,0.05)'] as const,
 };
 

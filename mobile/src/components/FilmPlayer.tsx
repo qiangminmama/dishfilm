@@ -41,8 +41,11 @@ export function FilmPlayer({
 
   const { status } = useEvent(player, 'statusChange', { status: player.status });
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
-  const [ready, setReady] = useState(false);
+  const [firstFrame, setFirstFrame] = useState(false);
   const failed = status === 'error';
+  // Treat a ready player as loaded too: autoplay can be blocked (web, Low Power
+  // Mode), and then no first frame arrives until the viewer taps play.
+  const ready = firstFrame || status === 'readyToPlay';
   const isSample = !url && sample;
 
   const toggle = () => {
@@ -58,7 +61,7 @@ export function FilmPlayer({
         contentFit="cover"
         nativeControls
         fullscreenOptions={{ enable: true }}
-        onFirstFrameRender={() => setReady(true)}
+        onFirstFrameRender={() => setFirstFrame(true)}
       />
 
       {!ready && !failed ? (
