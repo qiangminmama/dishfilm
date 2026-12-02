@@ -32,6 +32,11 @@ export const billingApi = {
   /** Sends the StoreKit 2 signed transaction (JWS) for server-side verification. */
   verify: (signedTransactionInfo: string) =>
     api.post<BillingStatus>('/v1/billing/verify', { platform: 'ios', signedTransactionInfo }),
+  /**
+   * Development / sideload only: grants Pro without a store purchase.
+   * The server returns 404 unless BILLING_DEV_GRANT=true, so this is safe to ship.
+   */
+  devGrant: (days = 30) => api.post<void>('/v1/billing/dev-grant', { days }),
 };
 
 export const recipeApi = {

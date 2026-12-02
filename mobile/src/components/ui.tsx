@@ -21,9 +21,44 @@ import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { coverFor } from '../lib/art';
 import { t } from '../lib/i18n';
-import { colors, gradients, layout, radius, shadow, space, type } from '../lib/theme';
+import { colors, glass, gradients, layout, radius, shadow, space, type } from '../lib/theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
+
+/* ------------------------------------------------------------------- glass */
+
+/**
+ * One reusable frosted layer: a real iOS system material, a diagonal sheen and
+ * a hairline edge. Used behind cards, bars, buttons and sheets so every
+ * surface in the app shares the same physical feel.
+ */
+export function GlassLayer({
+  preset = glass.thin,
+  sheen = true,
+}: {
+  preset?: { intensity: number; tint: ComponentProps<typeof BlurView>['tint'] };
+  sheen?: boolean;
+}) {
+  return (
+    <>
+      <BlurView
+        tint={preset.tint}
+        intensity={preset.intensity}
+        blurMethod="dimezisBlurViewSdk31Plus"
+        style={StyleSheet.absoluteFill}
+      />
+      {sheen ? (
+        <LinearGradient
+          colors={[...gradients.sheen]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          pointerEvents="none"
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
+    </>
+  );
+}
 
 /* ------------------------------------------------------------------ screen */
 
@@ -47,12 +82,13 @@ export function Screen({
   return (
     <View style={styles.screen}>
       <LinearGradient
-        colors={['#14100D', '#0B0A09', '#080706']}
-        locations={[0, 0.45, 1]}
+        colors={['#16110D', '#080706', '#050404']}
+        locations={[0, 0.42, 1]}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
       <View pointerEvents="none" style={styles.ambientTop} />
+      <View pointerEvents="none" style={styles.ambientTopSoft} />
       <View pointerEvents="none" style={styles.ambientBottom} />
       <SafeAreaView edges={['top']} style={[styles.flex, style]}>
         {header}
@@ -69,8 +105,8 @@ export function Screen({
         )}
         {footer ? (
           <SafeAreaView edges={['bottom']} style={styles.footer}>
-            <BlurView tint="dark" intensity={55} style={StyleSheet.absoluteFill} />
-            <View style={styles.footerWash} />
+            <GlassLayer preset={glass.chrome} />
+            <View style={styles.footerHairline} />
             <View style={styles.footerInner}>{footer}</View>
           </SafeAreaView>
         ) : null}
@@ -93,8 +129,9 @@ export function TopBar({
   onBack?: () => void;
 }) {
   return (
-    <BlurView tint="dark" intensity={48} style={styles.topBarBlur}>
-      <View style={styles.topBarWash} />
+    <View style={styles.topBarWrap}>
+      <GlassLayer preset={glass.ultraThin} />
+      <View style={styles.topBarHairline} />
       <View style={styles.topBar}>
         <View style={styles.topBarLeft}>
           {back ? (
@@ -104,7 +141,8 @@ export function TopBar({
               accessibilityRole="button"
               accessibilityLabel={t('Go back')}
               style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
-              <Ionicons name="chevron-back" size={22} color={colors.ink} />
+              <GlassLayer preset={glass.thin} sheen={false} />
+              <Ionicons name="chevron-back" size={21} color={colors.ink} />
             </Pressable>
           ) : null}
           <View style={styles.flex}>
@@ -118,7 +156,7 @@ export function TopBar({
         </View>
         {right ? <View style={styles.topBarRight}>{right}</View> : null}
       </View>
-    </BlurView>
+    </View>
   );
 }
 
@@ -146,24 +184,22 @@ export function Button({
   const off = disabled || loading;
   const height = size === 'lg' ? 56 : size === 'sm' ? 40 : 48;
   const fontSize = size === 'lg' ? 17 : size === 'sm' ? 14 : 15;
+  const iconSize = size === 'lg' ? 20 : 18;
+  const dark = variant === 'secondary' || variant === 'ghost';
+
   const content = (
     <>
       {loading ? (
-        <ActivityIndicator color={variant === 'secondary' || variant === 'ghost' ? colors.ink : '#1A0E09'} />
+        <ActivityIndicator color={dark ? colors.ink : '#1A0E09'} />
       ) : (
         <>
-          {icon ? (
-            <Ionicons
-              name={icon}
-              size={size === 'lg' ? 21 : 18}
-              color={variant === 'secondary' || variant === 'ghost' ? colors.ink : '#1A0E09'}
-            />
-          ) : null}
+          {icon ? <Ionicons name={icon} size={iconSize} color={dark ? colors.ink : '#1A0E09'} /> : null}
           <Text
             style={[
               styles.buttonText,
               { fontSize },
-              variant === 'secondary' || variant === 'ghost' ? styles.buttonTextDark : styles.buttonTextLight,
+              dark ? styles.buttonTextDark : styles.buttonTextLight,
+              variant === 'danger' && { color: colors.bad },
             ]}>
             {title}
           </Text>
@@ -180,23 +216,22 @@ export function Button({
         accessibilityRole="button"
         style={({ pressed }) => [
           styles.buttonBase,
-          { height, opacity: off ? 0.45 : pressed ? 0.9 : 1 },
+          { height, borderRadius: height / 2, opacity: off ? 0.45 : pressed ? 0.88 : 1 },
           style,
         ]}>
         <LinearGradient
           colors={variant === 'success' ? gradients.mint : gradients.ember}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={[StyleSheet.absoluteFill, { borderRadius: radius.md }]}
+          style={StyleSheet.absoluteFill}
         />
+        <View style={styles.buttonHighlight} />
         <View style={styles.buttonRow}>{content}</View>
       </Pressable>
     );
   }
 
-  const bg =
-    variant === 'danger' ? 'rgba(255,111,97,0.14)' : variant === 'secondary' ? colors.cardHigh : 'transparent';
-  const border = variant === 'danger' ? 'rgba(255,111,97,0.4)' : variant === 'secondary' ? colors.line : 'transparent';
+  const danger = variant === 'danger';
 
   return (
     <Pressable
@@ -205,24 +240,18 @@ export function Button({
       accessibilityRole="button"
       style={({ pressed }) => [
         styles.buttonBase,
-        styles.buttonRow,
-        {
-          height,
-          backgroundColor: bg,
-          borderColor: border,
-          borderWidth: variant === 'ghost' ? 0 : 1,
-          opacity: off ? 0.45 : pressed ? 0.75 : 1,
-        },
+        { height, borderRadius: height / 2, opacity: off ? 0.45 : pressed ? 0.72 : 1 },
         style,
       ]}>
-      {variant === 'danger' ? (
-        <>
-          {icon ? <Ionicons name={icon} size={18} color={colors.bad} /> : null}
-          <Text style={[styles.buttonText, { fontSize, color: colors.bad }]}>{title}</Text>
-        </>
-      ) : (
-        content
-      )}
+      {variant !== 'ghost' ? <GlassLayer preset={glass.thin} /> : null}
+      <View
+        pointerEvents="none"
+        style={[
+          styles.buttonHairline,
+          danger && { borderColor: 'rgba(255,122,107,0.36)' },
+        ]}
+      />
+      <View style={styles.buttonRow}>{content}</View>
     </Pressable>
   );
 }
@@ -248,16 +277,18 @@ export function IconButton({
       hitSlop={8}
       style={({ pressed }) => [
         styles.iconButton,
-        {
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          backgroundColor:
-            tone === 'accent' ? colors.accent : tone === 'surface' ? colors.cardHigh : 'transparent',
-          opacity: pressed ? 0.7 : 1,
-        },
+        { width: size, height: size, borderRadius: size / 2, opacity: pressed ? 0.65 : 1 },
       ]}>
-      <Ionicons name={name} size={size * 0.45} color={tone === 'accent' ? '#1A0E09' : colors.ink} />
+      {tone === 'surface' ? <GlassLayer preset={glass.thin} /> : null}
+      {tone === 'accent' ? (
+        <LinearGradient
+          colors={gradients.ember}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
+      <Ionicons name={name} size={size * 0.44} color={tone === 'accent' ? '#1A0E09' : colors.ink} />
     </Pressable>
   );
 }
@@ -274,14 +305,19 @@ export function Card({
   tone?: 'surface' | 'raised' | 'outline';
 }) {
   return (
-    <View
-      style={[
-        styles.card,
-        tone === 'raised' && styles.cardRaised,
-        tone === 'outline' && styles.cardOutline,
-        style,
-      ]}>
-      {children}
+    <View style={styles.cardShadow}>
+      <View style={[styles.cardClip, style]}>
+        <GlassLayer preset={tone === 'raised' ? glass.regular : glass.thin} />
+        <View
+          pointerEvents="none"
+          style={[
+            styles.cardHairline,
+            tone === 'raised' && { borderColor: 'rgba(255,255,255,0.18)' },
+            tone === 'outline' && { borderColor: 'rgba(255,255,255,0.06)' },
+          ]}
+        />
+        {children}
+      </View>
     </View>
   );
 }
@@ -324,7 +360,7 @@ export function Pill({
   icon,
 }: {
   text: string;
-  tone?: 'neutral' | 'good' | 'warn' | 'bad' | 'accent';
+  tone?: 'neutral' | 'good' | 'warn' | 'bad' | 'accent' | 'gold';
   icon?: IconName;
 }) {
   const tint =
@@ -336,7 +372,9 @@ export function Pill({
           ? colors.bad
           : tone === 'accent'
             ? colors.accent
-            : colors.muted;
+            : tone === 'gold'
+              ? colors.gold
+              : colors.muted;
   return (
     <View style={[styles.pill, { backgroundColor: `${tint}1F`, borderColor: `${tint}44` }]}>
       {icon ? <Ionicons name={icon} size={11} color={tint} /> : null}
@@ -361,11 +399,14 @@ export function Chip({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
-      style={({ pressed }) => [
-        styles.chip,
-        active && styles.chipActive,
-        pressed && { opacity: 0.75 },
-      ]}>
+      style={({ pressed }) => [styles.chip, active && styles.chipActive, pressed && { opacity: 0.72 }]}>
+      {!active ? <GlassLayer preset={glass.ultraThin} sheen={false} /> : null}
+      {active ? (
+        <LinearGradient
+          colors={['rgba(255,122,69,0.26)', 'rgba(255,122,69,0.12)']}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
       {icon ? <Ionicons name={icon} size={14} color={active ? colors.accent : colors.muted} /> : null}
       <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
     </Pressable>
@@ -405,6 +446,17 @@ export function ProgressBar({
         end={{ x: 1, y: 0 }}
         style={{ width: `${pct}%`, height, borderRadius: height / 2 }}
       />
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          width: `${pct}%`,
+          height: 1,
+          backgroundColor: 'rgba(255,255,255,0.35)',
+        }}
+      />
     </View>
   );
 }
@@ -433,7 +485,7 @@ export function UsageMeter({
           <Text style={styles.usageLimit}> / {limit}</Text>
         </Text>
       </View>
-      <ProgressBar value={ratio * 100} tone={ratio >= 1 ? 'bad' : ratio > 0.8 ? 'warn' : 'accent'} height={6} />
+      <ProgressBar value={ratio * 100} tone={ratio >= 1 ? 'bad' : ratio > 0.8 ? 'warn' : 'accent'} height={5} />
     </View>
   );
 }
@@ -463,8 +515,8 @@ export function ListRow({
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
-      style={({ pressed }) => [styles.listRow, !last && styles.listRowBorder, pressed && { opacity: 0.65 }]}>
-      <View style={[styles.listIcon, destructive && { backgroundColor: 'rgba(255,111,97,0.12)' }]}>
+      style={({ pressed }) => [styles.listRow, !last && styles.listRowBorder, pressed && { opacity: 0.62 }]}>
+      <View style={[styles.listIcon, destructive && { backgroundColor: 'rgba(255,122,107,0.12)' }]}>
         <Ionicons name={icon} size={18} color={destructive ? colors.bad : colors.accent} />
       </View>
       <View style={styles.flex}>
@@ -510,6 +562,7 @@ export function EmptyState({
   return (
     <View style={styles.empty}>
       <View style={styles.emptyIcon}>
+        <GlassLayer preset={glass.ultraThin} sheen={false} />
         <Ionicons name={icon} size={26} color={colors.accent} />
       </View>
       <Text style={styles.emptyTitle}>{title}</Text>
@@ -536,8 +589,8 @@ export function Skeleton({
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(opacity, { toValue: 0.9, duration: 800, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 0.35, duration: 800, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 0.85, duration: 900, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 0.32, duration: 900, useNativeDriver: true }),
       ]),
     );
     loop.start();
@@ -545,7 +598,7 @@ export function Skeleton({
   }, [opacity]);
   return (
     <Animated.View
-      style={[{ height, width, borderRadius: radiusValue, backgroundColor: colors.cardHigh, opacity }, style]}
+      style={[{ height, width, borderRadius: radiusValue, backgroundColor: 'rgba(255,255,255,0.07)', opacity }, style]}
     />
   );
 }
@@ -566,6 +619,7 @@ export function Segmented({
 }) {
   return (
     <View style={styles.segmented}>
+      <GlassLayer preset={glass.ultraThin} sheen={false} />
       {options.map((option) => {
         const active = option === value;
         return (
@@ -575,6 +629,7 @@ export function Segmented({
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
             style={[styles.segment, active && styles.segmentActive]}>
+            {active ? <View pointerEvents="none" style={styles.segmentHighlight} /> : null}
             <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{renderLabel(option)}</Text>
           </Pressable>
         );
@@ -596,6 +651,7 @@ export function Stepper({
 }) {
   return (
     <View style={styles.stepper}>
+      <GlassLayer preset={glass.ultraThin} sheen={false} />
       <Pressable
         onPress={() => onChange(Math.max(min, value - 1))}
         disabled={value <= min}
@@ -648,20 +704,23 @@ export function Field({
           {accessory}
         </View>
       ) : null}
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={colors.faint}
-        maxLength={maxLength}
-        multiline={multiline}
-        autoCapitalize={autoCapitalize}
-        autoCorrect={autoCorrect}
-        editable={editable}
-        accessibilityLabel={label ?? placeholder}
-        selectionColor={colors.accent}
-        style={[styles.fieldInput, multiline && styles.fieldInputMultiline, !editable && { opacity: 0.6 }]}
-      />
+      <View style={styles.fieldBox}>
+        <GlassLayer preset={glass.ultraThin} sheen={false} />
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={colors.faint}
+          maxLength={maxLength}
+          multiline={multiline}
+          autoCapitalize={autoCapitalize}
+          autoCorrect={autoCorrect}
+          editable={editable}
+          accessibilityLabel={label ?? placeholder}
+          selectionColor={colors.accent}
+          style={[styles.fieldInput, multiline && styles.fieldInputMultiline, !editable && { opacity: 0.6 }]}
+        />
+      </View>
       {hint ? <Text style={styles.fieldHint}>{hint}</Text> : null}
     </View>
   );
@@ -688,12 +747,8 @@ export function Artwork({
       colors={[...cover.colors]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={[
-        styles.artwork,
-        { borderRadius: rounded },
-        size ? { width: size, height: size } : null,
-        style,
-      ]}>
+      style={[styles.artwork, { borderRadius: rounded }, size ? { width: size, height: size } : null, style]}>
+      <View pointerEvents="none" style={styles.artworkSheen} />
       {showEmoji ? (
         <Text
           style={[
@@ -710,22 +765,20 @@ export function Artwork({
 
 export function Avatar({ name, size = 52 }: { name: string; size?: number }) {
   const cover = coverFor(name);
-  const text = name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase() || 'DF';
+  const text =
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join('')
+      .toUpperCase() || 'DF';
   return (
     <LinearGradient
       colors={[...cover.colors]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={[
-        styles.avatar,
-        { width: size, height: size, borderRadius: size / 2 },
-      ]}>
+      style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
       <Text style={[styles.avatarText, { fontSize: size * 0.34 }]}>{text}</Text>
     </LinearGradient>
   );
@@ -747,6 +800,8 @@ export function Sheet({
       <View style={styles.sheetRoot}>
         <Pressable style={styles.sheetBackdrop} onPress={onClose} accessibilityLabel={t('Close')} />
         <SafeAreaView edges={['bottom']} style={styles.sheet}>
+          <GlassLayer preset={glass.thick} />
+          <View style={styles.sheetHairline} />
           <View style={styles.sheetHandle} />
           {title ? <Text style={styles.sheetTitle}>{title}</Text> : null}
           {children}
@@ -761,25 +816,34 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   ambientTop: {
     position: 'absolute',
-    top: -180,
-    right: -120,
+    top: -210,
+    right: -150,
+    width: 440,
+    height: 440,
+    borderRadius: 220,
+    backgroundColor: 'rgba(255,122,69,0.16)',
+  },
+  ambientTopSoft: {
+    position: 'absolute',
+    top: 120,
+    left: -190,
     width: 380,
     height: 380,
     borderRadius: 190,
-    backgroundColor: 'rgba(255,122,69,0.14)',
+    backgroundColor: 'rgba(245,199,126,0.07)',
   },
   ambientBottom: {
     position: 'absolute',
-    bottom: -220,
-    left: -140,
-    width: 420,
-    height: 420,
-    borderRadius: 210,
-    backgroundColor: 'rgba(243,194,122,0.08)',
+    bottom: -260,
+    left: -160,
+    width: 480,
+    height: 480,
+    borderRadius: 240,
+    backgroundColor: 'rgba(255,122,69,0.08)',
   },
   scrollContent: {
     padding: space.xl,
-    paddingBottom: space.xxl,
+    paddingBottom: 120,
     gap: space.lg,
     width: '100%',
     maxWidth: layout.maxContentWidth,
@@ -790,13 +854,16 @@ const styles = StyleSheet.create({
     paddingTop: space.md,
     paddingBottom: space.md,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.glassLine,
-    backgroundColor: 'rgba(11,10,9,0.55)',
+    borderTopColor: colors.glassLineSoft,
     overflow: 'hidden',
   },
-  footerWash: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(18,16,14,0.42)',
+  footerHairline: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255,255,255,0.14)',
   },
   footerInner: {
     width: '100%',
@@ -804,23 +871,26 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingHorizontal: space.xl,
   },
-  topBarBlur: {
+  topBarWrap: {
     width: '100%',
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.glassLine,
-    backgroundColor: 'rgba(11,10,9,0.35)',
+    borderBottomColor: 'rgba(255,255,255,0.06)',
     overflow: 'hidden',
     zIndex: 10,
   },
-  topBarWash: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(14,12,10,0.32)',
+  topBarHairline: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255,255,255,0.10)',
   },
   topBar: {
     width: '100%',
     maxWidth: layout.maxContentWidth,
     alignSelf: 'center',
-    minHeight: 52,
+    minHeight: 54,
     paddingHorizontal: space.lg,
     flexDirection: 'row',
     alignItems: 'center',
@@ -837,34 +907,65 @@ const styles = StyleSheet.create({
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.cardHigh,
+    overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
+    borderColor: colors.glassLine,
   },
-  pressed: { opacity: 0.65 },
+  pressed: { opacity: 0.62 },
   buttonBase: {
-    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space.xl,
     overflow: 'hidden',
   },
+  buttonHighlight: {
+    position: 'absolute',
+    top: 0,
+    left: 18,
+    right: 18,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255,255,255,0.5)',
+  },
+  buttonHairline: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.glassLine,
+  },
   buttonRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
   buttonText: { fontWeight: '700', letterSpacing: 0.1 },
   buttonTextLight: { color: '#1A0E09' },
   buttonTextDark: { color: colors.ink },
-  iconButton: { alignItems: 'center', justifyContent: 'center' },
-  card: {
-    backgroundColor: colors.glass,
+  iconButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.glassLine,
+  },
+  cardShadow: { borderRadius: radius.lg, ...shadow.card },
+  cardClip: {
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.glassLine,
     padding: space.lg,
     gap: space.md,
-    ...shadow.card,
+    overflow: 'hidden',
   },
-  cardRaised: { backgroundColor: colors.glassStrong, borderColor: 'rgba(255,255,255,0.14)' },
-  cardOutline: { backgroundColor: 'transparent', shadowOpacity: 0 },
+  cardHairline: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.glassLine,
+  },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -891,21 +992,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.glassLine,
     borderRadius: radius.pill,
     paddingHorizontal: 14,
     paddingVertical: 9,
+    overflow: 'hidden',
   },
-  chipActive: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+  chipActive: { borderColor: 'rgba(255,122,69,0.55)' },
   chipText: { ...type.smallStrong, color: colors.muted },
   chipTextActive: { color: colors.accent },
   stat: { flex: 1, gap: 2 },
-  statValue: { ...type.heading, color: colors.ink },
+  statValue: { ...type.numeric, color: colors.ink },
   statUnit: { ...type.small, color: colors.muted, fontWeight: '600' },
-  statLabel: { ...type.tiny, color: colors.faint, textTransform: 'uppercase', letterSpacing: 0.8 },
-  progressTrack: { backgroundColor: colors.soft, overflow: 'hidden', width: '100%' },
+  statLabel: { ...type.tiny, color: colors.faint, textTransform: 'uppercase', letterSpacing: 0.9 },
+  progressTrack: { backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden', width: '100%' },
   usage: { gap: 6 },
   usageTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   usageLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -935,9 +1036,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
-    backgroundColor: 'rgba(255,111,97,0.1)',
+    backgroundColor: 'rgba(255,122,107,0.1)',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,111,97,0.35)',
+    borderColor: 'rgba(255,122,107,0.35)',
     borderRadius: radius.md,
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
@@ -946,12 +1047,12 @@ const styles = StyleSheet.create({
   errorRetry: { ...type.smallStrong, color: colors.bad, textDecorationLine: 'underline' },
   empty: { alignItems: 'center', gap: space.sm, paddingVertical: space.xxl, paddingHorizontal: space.lg },
   emptyIcon: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.accentSoft,
+    overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255,122,69,0.35)',
     marginBottom: space.xs,
@@ -960,27 +1061,42 @@ const styles = StyleSheet.create({
   emptyBody: { ...type.small, color: colors.muted, textAlign: 'center', lineHeight: 20, maxWidth: 280 },
   segmented: {
     flexDirection: 'row',
-    backgroundColor: colors.card,
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
+    borderColor: colors.glassLine,
     padding: 4,
     gap: 4,
+    overflow: 'hidden',
   },
-  segment: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 9, borderRadius: radius.sm },
-  segmentActive: { backgroundColor: colors.cardHigh },
+  segment: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 9,
+    borderRadius: radius.sm,
+    overflow: 'hidden',
+  },
+  segmentActive: { backgroundColor: 'rgba(255,255,255,0.13)' },
+  segmentHighlight: {
+    position: 'absolute',
+    top: 0,
+    left: 8,
+    right: 8,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255,255,255,0.28)',
+  },
   segmentText: { ...type.smallStrong, color: colors.muted },
   segmentTextActive: { color: colors.ink },
   stepper: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: colors.card,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
+    borderColor: colors.glassLine,
     borderRadius: radius.pill,
     padding: 4,
     gap: space.md,
+    overflow: 'hidden',
   },
   stepperButton: {
     width: 36,
@@ -988,20 +1104,34 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.cardHigh,
+    backgroundColor: 'rgba(255,255,255,0.09)',
   },
   stepperValue: { ...type.subheading, color: colors.ink, minWidth: 24, textAlign: 'center' },
   artwork: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  artworkSheen: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'transparent',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.22)',
+    opacity: 0.5,
+  },
   artworkEmoji: { fontSize: 44 },
   field: { gap: 6 },
   fieldLabelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-  fieldLabel: { ...type.tiny, color: colors.faint, textTransform: 'uppercase', letterSpacing: 0.8 },
+  fieldLabel: { ...type.tiny, color: colors.faint, textTransform: 'uppercase', letterSpacing: 0.9 },
+  fieldBox: {
+    minHeight: 48,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.glassLine,
+    overflow: 'hidden',
+  },
   fieldInput: {
     minHeight: 48,
-    backgroundColor: colors.cardHigh,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
-    borderRadius: radius.md,
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
     color: colors.ink,
@@ -1014,22 +1144,30 @@ const styles = StyleSheet.create({
   sheetRoot: { flex: 1, justifyContent: 'flex-end' },
   sheetBackdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.overlay },
   sheet: {
-    backgroundColor: colors.bgElevated,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
+    borderTopLeftRadius: radius.xxl,
+    borderTopRightRadius: radius.xxl,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
+    borderColor: colors.glassLine,
     paddingHorizontal: space.xl,
     paddingTop: space.sm,
     paddingBottom: space.md,
     gap: space.md,
     maxHeight: '85%',
+    overflow: 'hidden',
+  },
+  sheetHairline: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255,255,255,0.16)',
   },
   sheetHandle: {
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.lineStrong,
+    backgroundColor: 'rgba(255,255,255,0.22)',
     alignSelf: 'center',
     marginBottom: space.sm,
   },

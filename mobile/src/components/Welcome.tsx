@@ -5,8 +5,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { heroImage } from '../lib/art';
 import { t } from '../lib/i18n';
-import { colors, radius, space, type } from '../lib/theme';
-import { Button, type IconName } from './ui';
+import { colors, glass, radius, space, type } from '../lib/theme';
+import { Button, GlassLayer, type IconName } from './ui';
 
 const { height } = Dimensions.get('window');
 
@@ -67,6 +67,8 @@ export function Welcome({ onDone }: { onDone: () => void }) {
         <View style={styles.spacer} />
 
         <Animated.View style={[styles.copy, { opacity: fade, transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }]}>
+          <GlassLayer preset={glass.regular} />
+          <View pointerEvents="none" style={styles.copyHairline} />
           <View style={styles.iconBadge}>
             <Ionicons name={slide.icon} size={22} color={colors.accent} />
           </View>
@@ -122,7 +124,23 @@ const styles = StyleSheet.create({
   brandText: { ...type.kicker, color: colors.ink },
   skip: { ...type.smallStrong, color: colors.inkDim },
   spacer: { flex: 1 },
-  copy: { gap: space.sm, marginBottom: space.xl },
+  copy: {
+    gap: space.sm,
+    marginBottom: space.xl,
+    padding: space.xl,
+    borderRadius: radius.xl,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.glassLine,
+    overflow: 'hidden',
+  },
+  copyHairline: {
+    position: 'absolute',
+    top: 0,
+    left: 24,
+    right: 24,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255,255,255,0.28)',
+  },
   iconBadge: {
     width: 46,
     height: 46,

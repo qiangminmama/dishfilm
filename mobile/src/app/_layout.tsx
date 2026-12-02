@@ -100,6 +100,7 @@ export default function RootLayout() {
             }}>
             <Stack.Screen name="index" />
             <Stack.Screen name="analyse" options={{ animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="sample" options={{ animation: 'fade' }} />
             <Stack.Screen name="recognition/[id]" />
             <Stack.Screen name="preview/[id]" />
             <Stack.Screen name="library" />

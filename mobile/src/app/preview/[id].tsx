@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEvent } from 'expo';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useVideoPlayer, VideoView } from 'expo-video';
 import { previewApi } from '../../api/endpoints';
-import type { PreviewView, ProductionPlan, StoryFrame } from '../../api/types';
+import type { PreviewView, ProductionPlan } from '../../api/types';
+import { FilmPlayer } from '../../components/FilmPlayer';
 import {
   Artwork,
   Button,
@@ -186,9 +185,9 @@ export default function Preview() {
       }>
       <View style={styles.hero}>
         {videoUrl ? (
-          <VideoCard url={videoUrl} />
-        ) : succeeded && frames.length > 0 ? (
-          <StoryboardPlayer frames={frames} seed={recipe.name} />
+          <FilmPlayer url={videoUrl} rounded={radius.lg} />
+        ) : succeeded ? (
+          <FilmPlayer sample rounded={radius.lg} />
         ) : (
           <>
             <Artwork seed={recipe.name} rounded={0} style={StyleSheet.absoluteFill} />
@@ -218,7 +217,7 @@ export default function Preview() {
           </>
         )}
         <View style={styles.heroStatus}>
-          <Pill text={meta.label} tone={meta.tone} />
+          {!videoUrl && !succeeded ? <Pill text={meta.label} tone={meta.tone} /> : null}
         </View>
       </View>
 
@@ -273,6 +272,7 @@ export default function Preview() {
           plan={preview.plan}
           template={/demo/i.test(preview.result?.note ?? '')}
           hasVideo={Boolean(videoUrl)}
+          sample={succeeded && !videoUrl}
         />
       ) : null}
 
@@ -389,141 +389,16 @@ export default function Preview() {
   );
 }
 
-function StoryboardPlayer({ frames, seed }: { frames: StoryFrame[]; seed: string }) {
-  const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(true);
-  const [progress, setProgress] = useState(0);
-  const frame = frames[index];
-  const durationSec = Math.max(2, frame?.durationSec ?? 3);
-  const detail = frame?.detail?.trim() && frame.detail.trim() !== frame.caption.trim() ? frame.detail : null;
-
-  useEffect(() => {
-    if (!playing || !frame) return;
-    const duration = durationSec * 1000;
-    const started = Date.now();
-    const timer = setInterval(() => {
-      const ratio = (Date.now() - started) / duration;
-      if (ratio >= 1) {
-        setIndex((current) => (current + 1) % frames.length);
-        setProgress(0);
-      } else {
-        setProgress(ratio);
-      }
-    }, 100);
-    return () => clearInterval(timer);
-  }, [playing, index, frame, frames.length, durationSec]);
-
-  if (!frame) return null;
-
-  // Slow push-in per shot so the storyboard reads as motion, not a still card.
-  const scale = 1.04 + progress * 0.1;
-  const drift = (progress - 0.5) * 14;
-
-  return (
-    <Pressable
-      onPress={() => setPlaying((value) => !value)}
-      accessibilityRole="button"
-      accessibilityLabel={playing ? t('Pause preview') : t('Play preview')}
-      style={StyleSheet.absoluteFill}>
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          { transform: [{ scale }, { translateX: drift }] },
-        ]}>
-        <Artwork
-          seed={`${seed}-${frame.index}`}
-          rounded={0}
-          emojiSize={104}
-          style={StyleSheet.absoluteFill}
-        />
-      </View>
-      <LinearGradient
-        colors={['rgba(7,6,5,0.1)', 'rgba(7,6,5,0.55)', 'rgba(7,6,5,0.94)']}
-        locations={[0, 0.5, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-      <View style={styles.playerTop}>
-        <View style={styles.playerBadge}>
-          <Ionicons name={playing ? 'film' : 'pause'} size={12} color={colors.white} />
-          <Text style={styles.playerBadgeText}>{t('Storyboard preview')}</Text>
-        </View>
-      </View>
-      <View style={styles.playerBottom}>
-        <Text style={styles.playerCaption} numberOfLines={2}>
-          {frame.caption}
-        </Text>
-        {detail ? (
-          <Text style={styles.playerDetail} numberOfLines={2}>
-            {detail}
-          </Text>
-        ) : null}
-        <View style={styles.playerControls}>
-          <Ionicons name={playing ? 'pause' : 'play'} size={16} color={colors.white} />
-          <View style={styles.playerTrack}>
-            <View style={[styles.playerFill, { width: `${Math.round(progress * 100)}%` }]} />
-          </View>
-          <Text style={styles.playerTime}>
-            {index + 1}/{frames.length}
-          </Text>
-        </View>
-      </View>
-    </Pressable>
-  );
-}
-
-function VideoCard({ url }: { url: string }) {
-  const source = useMemo(() => ({ uri: url, useCaching: true }), [url]);
-  const player = useVideoPlayer(source, (instance) => {
-    instance.loop = true;
-    instance.play();
-  });
-  const { status } = useEvent(player, 'statusChange', { status: player.status });
-  const [ready, setReady] = useState(false);
-  const failed = status === 'error';
-
-  const retry = () => {
-    setReady(false);
-    player.replaceAsync(source).then(() => player.play()).catch(() => {});
-  };
-
-  return (
-    <View style={StyleSheet.absoluteFill}>
-      <VideoView
-        player={player}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
-        nativeControls
-        fullscreenOptions={{ enable: true }}
-        onFirstFrameRender={() => setReady(true)}
-      />
-      {!ready && !failed ? (
-        <View style={styles.videoOverlay}>
-          <ActivityIndicator color={colors.white} />
-          <Text style={styles.videoHint}>{t('Loading video…')}</Text>
-        </View>
-      ) : null}
-      {failed ? (
-        <View style={styles.videoOverlay}>
-          <Ionicons name="videocam-off-outline" size={26} color={colors.white} />
-          <Text style={styles.videoTitle}>{t('Video could not play')}</Text>
-          <Text style={styles.videoHint}>{t('Check your connection and try again.')}</Text>
-          <Pressable onPress={retry} accessibilityRole="button" style={styles.videoRetry}>
-            <Text style={styles.videoRetryText}>{t('Try again')}</Text>
-          </Pressable>
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 function ScriptCard({
   plan,
   template,
   hasVideo,
+  sample,
 }: {
   plan: ProductionPlan;
   template: boolean;
   hasVideo: boolean;
+  sample: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const scenes = plan.scenes ?? [];
@@ -553,7 +428,9 @@ function ScriptCard({
         <Text style={styles.scriptStatusText}>
           {hasVideo
             ? t('Video file rendered.')
-            : t('No video file was rendered. This is the storyboard only.')}
+            : sample
+              ? t('Sample film shown. Your own render replaces it when a video provider is connected.')
+              : t('No video file was rendered. This is the storyboard only.')}
         </Text>
       </View>
 
@@ -611,7 +488,7 @@ const styles = StyleSheet.create({
   footer: { gap: space.xs },
   footerRow: { flexDirection: 'row', gap: space.md },
   hero: {
-    height: 244,
+    height: 430,
     borderRadius: radius.lg,
     overflow: 'hidden',
     backgroundColor: colors.card,

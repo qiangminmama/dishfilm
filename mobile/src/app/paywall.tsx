@@ -1,149 +1,127 @@
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { billingApi } from '../api/endpoints';
 import type { BillingStatus } from '../api/types';
-import { Button, Card, Screen, TopBar } from '../components/ui';
+import { Button, Pill, Screen, TopBar } from '../components/ui';
 import NativePaywall from '../components/NativePaywall';
+import {
+  DemoUnlock,
+  PaywallBenefits,
+  PaywallHero,
+  PaywallTrust,
+  PlanOption,
+} from '../components/PaywallShared';
 import { IAP_AVAILABLE } from '../lib/iap';
 import { t } from '../lib/i18n';
-import { colors, gradients, radius, space, type } from '../lib/theme';
+import { PRIVACY_URL, TERMS_URL } from '../lib/legal';
+import { colors, space, type } from '../lib/theme';
 
 /**
  * Expo Go does not include the expo-iap native module, so the real paywall
- * would crash there. Render a read-only preview instead; the standalone app
- * (development build / TestFlight) uses the native App Store flow.
+ * would crash there. Render a marketing + demo paywall instead; the standalone
+ * app (development build / TestFlight / sideload) uses the native flow.
  */
 export default function Paywall() {
-  if (!IAP_AVAILABLE) return <ExpoGoPaywall />;
+  if (!IAP_AVAILABLE) return <FallbackPaywall />;
   return <NativePaywall />;
 }
 
-const PRO_FEATURES = [
-  { icon: 'videocam-outline' as const, value: '60', label: 'video previews a month' },
-  { icon: 'scan-outline' as const, value: '200', label: 'photo analyses a month' },
-  { icon: 'snow-outline' as const, value: '100', label: 'fridge scans a month' },
-];
+const PLANS = [
+  { id: 'yearly', title: 'Yearly', price: '¥298', period: '/ year', note: 'Save 35% · best value', badge: 'BEST VALUE' },
+  { id: 'monthly', title: 'Monthly', price: '¥38', period: '/ month', note: 'Cancel anytime' },
+] as const;
 
-function ExpoGoPaywall() {
+function FallbackPaywall() {
   const [status, setStatus] = useState<BillingStatus | null>(null);
+  const [plan, setPlan] = useState<'yearly' | 'monthly'>('yearly');
+
+  const refresh = useCallback(() => {
+    billingApi.status().then(setStatus).catch(() => {});
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
-      billingApi.status().then(setStatus).catch(() => {});
-    }, []),
+      refresh();
+    }, [refresh]),
   );
 
+  const pro = status?.plan === 'pro';
+  const open = (url: string) => Linking.openURL(url).catch(() => {});
+
   return (
-    <Screen scroll header={<TopBar title={t('DishFilm Pro')} back />}>
-      <View style={styles.hero}>
-        <LinearGradient
-          colors={[...gradients.emberDeep]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-        <View style={styles.heroGlow} />
-        <View style={styles.heroIcon}>
-          <Ionicons name="sparkles" size={24} color="#1A0E09" />
-        </View>
-        <Text style={styles.heroKicker}>{t('Preview mode')}</Text>
-        <Text style={styles.heroTitle}>{t('Look around Free.')}</Text>
-        <Text style={styles.heroBody}>
-          {t(
-            'This build cannot open App Store purchases. Every other feature works normally on the free plan.',
-          )}
-        </Text>
-        <View style={styles.heroBadge}>
-          <Text style={styles.heroBadgeText}>
-            {status
-              ? t('Plan: {plan}', { plan: status.plan === 'pro' ? t('Pro') : t('Free') })
-              : t('Checking plan…')}
+    <Screen scroll header={<TopBar title={t('DishFilm Pro')} subtitle={t('Unlock the full studio')} back />}>
+      <PaywallHero pro={pro} />
+
+      {pro ? (
+        <View style={styles.activeCard}>
+          <Pill text={t('Pro')} tone="good" icon="sparkles" />
+          <Text style={styles.activeTitle}>{t('Your studio is unlocked')}</Text>
+          <Text style={styles.activeBody}>
+            {t('Higher limits are active on this account. Manage billing from the iOS app or Settings.')}
           </Text>
+          <Button title={t('Back to studio')} onPress={() => router.back()} />
         </View>
-      </View>
-
-      <Card style={styles.card}>
-        <Text style={styles.cardTitle}>{t('What Pro unlocks')}</Text>
-        {PRO_FEATURES.map((feature) => (
-          <View key={feature.label} style={styles.feature}>
-            <View style={styles.featureIcon}>
-              <Ionicons name={feature.icon} size={17} color={colors.accent} />
-            </View>
-            <Text style={styles.featureValue}>{feature.value}</Text>
-            <Text style={styles.featureLabel}>{t(feature.label)}</Text>
+      ) : (
+        <>
+          <View style={styles.planList}>
+            {PLANS.map((option) => (
+              <PlanOption
+                key={option.id}
+                title={t(option.title)}
+                price={option.price}
+                period={t(option.period)}
+                note={t(option.note)}
+                badge={'badge' in option ? t(option.badge) : undefined}
+                selected={plan === option.id}
+                onPress={() => setPlan(option.id)}
+              />
+            ))}
           </View>
-        ))}
-      </Card>
 
-      <Card style={styles.card}>
-        <Text style={styles.cardTitle}>{t("Why can't I subscribe here?")}</Text>
-        <Text style={styles.body}>
-          {t(
-            'In-app purchases need DishFilm\u2019s own iOS build. Install the standalone build to buy, restore or manage a subscription. Any subscription you buy there also applies here.',
-          )}
-        </Text>
-      </Card>
+          <PaywallBenefits />
+          <PaywallTrust />
 
-      <Button title={t('Back')} variant="secondary" onPress={() => router.back()} />
+          <View style={styles.note}>
+            <Text style={styles.noteTitle}>{t('Why can’t I buy here?')}</Text>
+            <Text style={styles.noteBody}>
+              {t(
+                'In-app purchases need DishFilm’s own signed iOS build. Install the standalone build to buy or restore a subscription. Any subscription you buy there also applies here.',
+              )}
+            </Text>
+          </View>
+
+          <DemoUnlock onDone={refresh} />
+        </>
+      )}
+
+      <View style={styles.links}>
+        <Pressable onPress={() => open(TERMS_URL)} accessibilityRole="link" hitSlop={8}>
+          <Text style={styles.link}>{t('Terms of Use')}</Text>
+        </Pressable>
+        <Pressable onPress={() => open(PRIVACY_URL)} accessibilityRole="link" hitSlop={8}>
+          <Text style={styles.link}>{t('Privacy Policy')}</Text>
+        </Pressable>
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: {
-    borderRadius: radius.lg,
-    overflow: 'hidden',
-    padding: space.xl,
-    gap: space.sm,
+  planList: { gap: space.md },
+  activeCard: {
+    gap: space.md,
+    padding: space.lg,
+    borderRadius: 24,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,160,107,0.35)',
+    borderColor: 'rgba(99,217,160,0.4)',
+    backgroundColor: 'rgba(99,217,160,0.08)',
   },
-  heroGlow: {
-    position: 'absolute',
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    backgroundColor: 'rgba(255,242,226,0.18)',
-    right: -60,
-    top: -80,
-  },
-  heroIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(26,14,9,0.18)',
-    marginBottom: space.sm,
-  },
-  heroKicker: { ...type.kicker, color: '#4B1D0B' },
-  heroTitle: { ...type.title, color: '#1A0E09' },
-  heroBody: { ...type.small, color: 'rgba(26,14,9,0.78)', lineHeight: 20, marginBottom: space.sm },
-  heroBadge: {
-    alignSelf: 'flex-start',
-    borderRadius: radius.pill,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    backgroundColor: 'rgba(26,14,9,0.16)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(26,14,9,0.28)',
-  },
-  heroBadgeText: { ...type.tiny, color: '#1A0E09' },
-  card: { gap: space.md },
-  cardTitle: { ...type.heading, color: colors.ink },
-  body: { ...type.small, color: colors.muted, lineHeight: 20 },
-  feature: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  featureIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.accentSoft,
-  },
-  featureValue: { ...type.heading, color: colors.ink, minWidth: 40 },
-  featureLabel: { ...type.small, color: colors.muted, flex: 1 },
+  activeTitle: { ...type.heading, color: colors.ink },
+  activeBody: { ...type.small, color: colors.muted, lineHeight: 20 },
+  note: { gap: 4, paddingHorizontal: space.xs },
+  noteTitle: { ...type.smallStrong, color: colors.ink },
+  noteBody: { ...type.small, color: colors.muted, lineHeight: 19 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg, paddingVertical: space.md },
+  link: { ...type.smallStrong, color: colors.accent },
 });
