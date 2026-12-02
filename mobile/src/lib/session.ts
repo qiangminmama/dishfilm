@@ -1,12 +1,12 @@
-import * as SecureStore from 'expo-secure-store';
 import { API_BASE_URL } from '../api/config';
+import { deleteItem, getItem, setItem } from './storage';
 
 const TOKEN_KEY = 'dishfilm.token';
 const ATTEMPTS = 2;
 const TIMEOUT_MS = 12_000;
 
 export async function getToken(): Promise<string | null> {
-  return SecureStore.getItemAsync(TOKEN_KEY);
+  return getItem(TOKEN_KEY);
 }
 
 /** Human-readable host, used only in error messages so the user can report where it failed. */
@@ -30,7 +30,7 @@ async function createAnonymousSession(): Promise<string> {
       );
     }
     const { token } = (await res.json()) as { token: string };
-    await SecureStore.setItemAsync(TOKEN_KEY, token);
+    await setItem(TOKEN_KEY, token);
     return token;
   } catch (e) {
     if (e instanceof Error && e.name === 'AbortError') {
@@ -68,9 +68,9 @@ export async function ensureSession(): Promise<string> {
 
 /** Replaces the stored token, e.g. after recovering an account on this device. */
 export async function saveToken(token: string): Promise<void> {
-  await SecureStore.setItemAsync(TOKEN_KEY, token);
+  await setItem(TOKEN_KEY, token);
 }
 
 export async function clearSession(): Promise<void> {
-  await SecureStore.deleteItemAsync(TOKEN_KEY);
+  await deleteItem(TOKEN_KEY);
 }

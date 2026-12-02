@@ -44,8 +44,8 @@ export default function Home() {
       <View style={styles.hero}>
         <Image source={heroImage} style={StyleSheet.absoluteFill} contentFit="cover" />
         <LinearGradient
-          colors={['rgba(11,10,9,0.1)', 'rgba(11,10,9,0.55)', colors.bg]}
-          locations={[0, 0.52, 0.98]}
+          colors={['rgba(11,10,9,0.55)', 'rgba(11,10,9,0.12)', 'rgba(11,10,9,0.55)', colors.bg]}
+          locations={[0, 0.22, 0.52, 0.98]}
           style={StyleSheet.absoluteFill}
         />
         <View style={styles.heroTop}>

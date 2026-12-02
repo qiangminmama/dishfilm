@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import * as SecureStore from 'expo-secure-store';
 import { getLocales } from 'expo-localization';
+import { getItem, setItem } from './storage';
 
 /**
  * Tiny key-on-English translator.
@@ -44,16 +44,16 @@ export function locale(): string {
 export function setLanguage(lang: Lang, persist = true) {
   current = lang;
   listeners.forEach((listener) => listener());
-  if (persist) SecureStore.setItemAsync(STORAGE_KEY, lang).catch(() => {});
+  if (persist) setItem(STORAGE_KEY, lang).catch(() => {});
 }
 
 /** Reads the saved choice; the device language is used until then. */
 export async function loadLanguage(): Promise<Lang> {
   try {
-    const saved = await SecureStore.getItemAsync(STORAGE_KEY);
+    const saved = await getItem(STORAGE_KEY);
     if (saved === 'en' || saved === 'zh') setLanguage(saved, false);
   } catch {
-    // SecureStore is unavailable on web; the device locale stays in charge.
+    // Storage is unavailable; the device locale stays in charge.
   }
   return current;
 }
@@ -363,8 +363,8 @@ const ZH: Record<string, string> = {
   'Language': '语言',
   'English': 'English',
   '简体中文': '简体中文',
-  'Managing a subscription needs the standalone DishFilm app, not Expo Go.':
-    '管理订阅需要独立版 DishFilm，不能在 Expo Go 中操作。',
+  'Managing a subscription needs the DishFilm app installed from the App Store.':
+    '管理订阅需要使用从 App Store 安装的 DishFilm。',
   'Could not open that link.': '无法打开该链接。',
   'Your account is still loading. Please try again in a moment.': '账号仍在加载，请稍后再试。',
 
@@ -414,8 +414,8 @@ const ZH: Record<string, string> = {
     '付款将在确认购买时从你的 Apple ID 扣款。订阅会自动续期，除非在当前周期结束前至少 24 小时取消。可随时在"设置 > Apple ID > 订阅"中管理或取消。价格由 App Store 以本地货币显示。',
   'Preview mode': '预览模式',
   'Look around Free.': '先看看免费版。',
-  'You are running the app inside Expo Go, which cannot open App Store purchases. Every other feature works normally on the free plan.':
-    '你正在 Expo Go 中运行，无法打开 App Store 购买。其他功能都可正常使用免费版。',
+  'This build cannot open App Store purchases. Every other feature works normally on the free plan.':
+    '当前版本无法打开 App Store 购买。其他功能都可正常使用免费版。',
   'Plan: {plan}': '套餐：{plan}',
   'Checking plan…': '正在检查套餐…',
   'What Pro unlocks': '专业版包含',
@@ -485,6 +485,18 @@ const ZH: Record<string, string> = {
   'subscription period': '订阅周期',
   '{minutes} min · {servings} servings': '{minutes} 分钟 · {servings} 人份',
   'meat': '肉类',
+  'g': '克',
+  'ml': '毫升',
+  'oz': '盎司',
+  'fl oz': '液量盎司',
+  'whole': '整个',
+  'clove': '瓣',
+  'piece': '块',
+  'slice': '片',
+  'tbsp': '汤匙',
+  'tsp': '茶匙',
+  'sprig': '枝',
+  'pinch': '撮',
   'seafood': '海鲜',
   'dairy': '乳制品',
   'produce': '蔬果',

@@ -673,12 +673,14 @@ export function Artwork({
   rounded = radius.md,
   style,
   showEmoji = true,
+  emojiSize,
 }: {
   seed: string;
   size?: number;
   rounded?: number;
   style?: StyleProp<ViewStyle>;
   showEmoji?: boolean;
+  emojiSize?: number;
 }) {
   const cover = coverFor(seed);
   return (
@@ -692,7 +694,16 @@ export function Artwork({
         size ? { width: size, height: size } : null,
         style,
       ]}>
-      {showEmoji ? <Text style={[styles.artworkEmoji, size ? { fontSize: size * 0.4 } : null]}>{cover.emoji}</Text> : null}
+      {showEmoji ? (
+        <Text
+          style={[
+            styles.artworkEmoji,
+            size ? { fontSize: size * 0.4 } : null,
+            emojiSize ? { fontSize: emojiSize } : null,
+          ]}>
+          {cover.emoji}
+        </Text>
+      ) : null}
     </LinearGradient>
   );
 }

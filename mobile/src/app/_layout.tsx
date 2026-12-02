@@ -3,12 +3,12 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import * as SecureStore from 'expo-secure-store';
 import { Ionicons } from '@expo/vector-icons';
 import { BottomNav, TAB_ROUTES } from '../components/BottomNav';
 import { Welcome } from '../components/Welcome';
 import { ensureSession } from '../lib/session';
 import { loadLanguage, t } from '../lib/i18n';
+import { getItem, setItem } from '../lib/storage';
 import { colors, radius, space, type } from '../lib/theme';
 
 const WELCOME_KEY = 'dishfilm.welcome.v1';
@@ -20,7 +20,7 @@ export default function RootLayout() {
   const pathname = usePathname();
 
   const start = useCallback(() => {
-    Promise.all([ensureSession(), SecureStore.getItemAsync(WELCOME_KEY), loadLanguage()])
+    Promise.all([ensureSession(), getItem(WELCOME_KEY), loadLanguage()])
       .then(([, flag]) => {
         setWelcomeDone(flag === '1');
         setReady(true);
@@ -38,7 +38,7 @@ export default function RootLayout() {
   }, [start]);
 
   const finishWelcome = useCallback(() => {
-    SecureStore.setItemAsync(WELCOME_KEY, '1').catch(() => {});
+    setItem(WELCOME_KEY, '1').catch(() => {});
     setWelcomeDone(true);
   }, []);
 

@@ -277,7 +277,7 @@ export default function Preview() {
           <Text style={styles.cardCaption}>
             {t('{servings} servings · {unit} · {count} ingredients', {
               servings: recipe.servings,
-              unit: recipe.unit,
+              unit: t(recipe.unit),
               count: recipe.ingredients.length,
             })}
           </Text>
@@ -322,7 +322,9 @@ export default function Preview() {
                     </Text>
                     <Text style={styles.frameDuration}>{frame.durationSec}s</Text>
                   </View>
-                  <Text style={styles.cardCaption}>{frame.detail}</Text>
+                  {frame.detail?.trim() && frame.detail.trim() !== frame.caption.trim() ? (
+                    <Text style={styles.cardCaption}>{frame.detail}</Text>
+                  ) : null}
                 </View>
               </View>
             ))}
@@ -330,7 +332,7 @@ export default function Preview() {
         </>
       ) : null}
 
-      <SectionHeader title={t('Ingredients')} caption={recipe.unit} />
+      <SectionHeader title={t('Ingredients')} caption={t(recipe.unit)} />
       <Card style={styles.card}>
         {recipe.ingredients.map((ingredient, index) => (
           <View key={`${ingredient.name}-${index}`} style={styles.ingredientRow}>
@@ -339,7 +341,7 @@ export default function Preview() {
             {ingredient.amount != null ? (
               <Text style={styles.ingredientAmount}>
                 {ingredient.amount}
-                {ingredient.unit ? ` ${ingredient.unit}` : ''}
+                {ingredient.unit ? ` ${t(ingredient.unit)}` : ''}
               </Text>
             ) : null}
           </View>
@@ -384,10 +386,12 @@ function StoryboardPlayer({ frames, seed }: { frames: StoryFrame[]; seed: string
   const [playing, setPlaying] = useState(true);
   const [progress, setProgress] = useState(0);
   const frame = frames[index];
+  const durationSec = Math.max(2, frame?.durationSec ?? 3);
+  const detail = frame?.detail?.trim() && frame.detail.trim() !== frame.caption.trim() ? frame.detail : null;
 
   useEffect(() => {
     if (!playing || !frame) return;
-    const duration = Math.max(2, frame.durationSec) * 1000;
+    const duration = durationSec * 1000;
     const started = Date.now();
     const timer = setInterval(() => {
       const ratio = (Date.now() - started) / duration;
@@ -399,9 +403,13 @@ function StoryboardPlayer({ frames, seed }: { frames: StoryFrame[]; seed: string
       }
     }, 100);
     return () => clearInterval(timer);
-  }, [playing, index, frame, frames.length]);
+  }, [playing, index, frame, frames.length, durationSec]);
 
   if (!frame) return null;
+
+  // Slow push-in per shot so the storyboard reads as motion, not a still card.
+  const scale = 1.04 + progress * 0.1;
+  const drift = (progress - 0.5) * 14;
 
   return (
     <Pressable
@@ -409,10 +417,21 @@ function StoryboardPlayer({ frames, seed }: { frames: StoryFrame[]; seed: string
       accessibilityRole="button"
       accessibilityLabel={playing ? t('Pause preview') : t('Play preview')}
       style={StyleSheet.absoluteFill}>
-      <Artwork seed={`${seed}-${frame.index}`} rounded={0} showEmoji={false} style={StyleSheet.absoluteFill} />
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          { transform: [{ scale }, { translateX: drift }] },
+        ]}>
+        <Artwork
+          seed={`${seed}-${frame.index}`}
+          rounded={0}
+          emojiSize={104}
+          style={StyleSheet.absoluteFill}
+        />
+      </View>
       <LinearGradient
-        colors={['rgba(7,6,5,0.05)', 'rgba(7,6,5,0.5)', 'rgba(7,6,5,0.9)']}
-        locations={[0, 0.55, 1]}
+        colors={['rgba(7,6,5,0.1)', 'rgba(7,6,5,0.55)', 'rgba(7,6,5,0.94)']}
+        locations={[0, 0.5, 1]}
         style={StyleSheet.absoluteFill}
       />
       <View style={styles.playerTop}>
@@ -425,9 +444,11 @@ function StoryboardPlayer({ frames, seed }: { frames: StoryFrame[]; seed: string
         <Text style={styles.playerCaption} numberOfLines={2}>
           {frame.caption}
         </Text>
-        <Text style={styles.playerDetail} numberOfLines={2}>
-          {frame.detail}
-        </Text>
+        {detail ? (
+          <Text style={styles.playerDetail} numberOfLines={2}>
+            {detail}
+          </Text>
+        ) : null}
         <View style={styles.playerControls}>
           <Ionicons name={playing ? 'pause' : 'play'} size={16} color={colors.white} />
           <View style={styles.playerTrack}>
@@ -514,7 +535,16 @@ const styles = StyleSheet.create({
   playPct: { ...type.heading, color: colors.white },
   heroTitle: { ...type.heading, color: colors.white, textAlign: 'center' },
   heroSub: { ...type.small, color: colors.inkDim, textAlign: 'center', maxWidth: 290 },
-  heroStatus: { position: 'absolute', top: space.md, left: space.md },
+  heroStatus: {
+    position: 'absolute',
+    top: space.md,
+    left: space.md,
+    borderRadius: radius.pill,
+    padding: 2,
+    backgroundColor: 'rgba(11,10,9,0.62)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(248,243,236,0.16)',
+  },
   playerTop: { position: 'absolute', top: space.md, right: space.md },
   playerBadge: {
     flexDirection: 'row',

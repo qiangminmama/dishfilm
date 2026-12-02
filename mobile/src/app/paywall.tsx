@@ -7,7 +7,7 @@ import { billingApi } from '../api/endpoints';
 import type { BillingStatus } from '../api/types';
 import { Button, Card, Screen, TopBar } from '../components/ui';
 import NativePaywall from '../components/NativePaywall';
-import { IS_EXPO_GO } from '../lib/iap';
+import { IAP_AVAILABLE } from '../lib/iap';
 import { t } from '../lib/i18n';
 import { colors, gradients, radius, space, type } from '../lib/theme';
 
@@ -17,7 +17,7 @@ import { colors, gradients, radius, space, type } from '../lib/theme';
  * (development build / TestFlight) uses the native App Store flow.
  */
 export default function Paywall() {
-  if (IS_EXPO_GO) return <ExpoGoPaywall />;
+  if (!IAP_AVAILABLE) return <ExpoGoPaywall />;
   return <NativePaywall />;
 }
 
@@ -53,7 +53,7 @@ function ExpoGoPaywall() {
         <Text style={styles.heroTitle}>{t('Look around Free.')}</Text>
         <Text style={styles.heroBody}>
           {t(
-            'You are running the app inside Expo Go, which cannot open App Store purchases. Every other feature works normally on the free plan.',
+            'This build cannot open App Store purchases. Every other feature works normally on the free plan.',
           )}
         </Text>
         <View style={styles.heroBadge}>

@@ -24,7 +24,7 @@ import {
 import { BILLING_SUPPORTED, PRO_PRODUCT_IDS } from '../lib/billing';
 import { messageFor } from '../lib/errors';
 import { t, useI18n, type Lang } from '../lib/i18n';
-import { IS_EXPO_GO } from '../lib/iap';
+import { IAP_AVAILABLE } from '../lib/iap';
 import { PRIVACY_URL, TERMS_URL } from '../lib/legal';
 import { clearSession, ensureSession, saveToken } from '../lib/session';
 import { colors, gradients, radius, space, type } from '../lib/theme';
@@ -91,8 +91,8 @@ export default function Settings() {
   };
 
   const manage = () => {
-    if (IS_EXPO_GO) {
-      setError(t('Managing a subscription needs the standalone DishFilm app, not Expo Go.'));
+    if (!IAP_AVAILABLE) {
+      setError(t('Managing a subscription needs the DishFilm app installed from the App Store.'));
       return;
     }
     try {
