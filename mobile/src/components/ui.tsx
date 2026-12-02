@@ -41,6 +41,7 @@ export function GlassLayer({
 }) {
   return (
     <>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.glassBase]} />
       <BlurView
         tint={preset.tint}
         intensity={preset.intensity}
@@ -813,6 +814,7 @@ export function Sheet({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  glassBase: { backgroundColor: 'rgba(20,17,14,0.38)' },
   screen: { flex: 1, backgroundColor: colors.bg },
   ambientTop: {
     position: 'absolute',
