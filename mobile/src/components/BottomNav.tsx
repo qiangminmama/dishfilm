@@ -28,53 +28,55 @@ export function BottomNav() {
 
   return (
     <View pointerEvents="box-none" style={[styles.host, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-      <View style={styles.capsule}>
-        <BlurView
-          tint={glass.chrome.tint}
-          intensity={glass.chrome.intensity}
-          blurMethod="dimezisBlurViewSdk31Plus"
-          style={StyleSheet.absoluteFill}
-        />
-        <LinearGradient
-          colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.02)', 'rgba(0,0,0,0.14)']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          pointerEvents="none"
-          style={StyleSheet.absoluteFill}
-        />
-        <View pointerEvents="none" style={styles.hairline} />
+      <View style={styles.capsuleShadow}>
+        <View style={styles.capsule}>
+          <BlurView
+            tint={glass.chrome.tint}
+            intensity={glass.chrome.intensity}
+            blurMethod="dimezisBlurViewSdk31Plus"
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.02)', 'rgba(0,0,0,0.14)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            pointerEvents="none"
+            style={StyleSheet.absoluteFill}
+          />
+          <View pointerEvents="none" style={styles.hairline} />
 
-        {TABS.map((tab) => {
-          const active =
-            tab.href === '/' ? pathname === '/' || pathname === '/index' : pathname.startsWith(tab.href);
-          return (
-            <Pressable
-              key={tab.href}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-              accessibilityLabel={t(tab.label)}
-              onPress={() => {
-                if (!active) router.navigate(tab.href);
-              }}
-              style={({ pressed }) => [styles.tab, pressed && !active && styles.pressed]}>
-              {active ? (
-                <>
-                  <View pointerEvents="none" style={styles.activeFill} />
-                  <View pointerEvents="none" style={styles.activeTopLine} />
-                </>
-              ) : null}
-              <View style={styles.iconRow}>
-                <Ionicons
-                  name={active ? tab.icon : tab.outline}
-                  size={20}
-                  color={active ? colors.accent : colors.muted}
-                />
-                {active ? <View style={styles.dot} /> : null}
-              </View>
-              <Text style={[styles.label, active && styles.labelActive]}>{t(tab.label)}</Text>
-            </Pressable>
-          );
-        })}
+          {TABS.map((tab) => {
+            const active =
+              tab.href === '/' ? pathname === '/' || pathname === '/index' : pathname.startsWith(tab.href);
+            return (
+              <Pressable
+                key={tab.href}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={t(tab.label)}
+                onPress={() => {
+                  if (!active) router.navigate(tab.href);
+                }}
+                style={({ pressed }) => [styles.tab, pressed && !active && styles.pressed]}>
+                {active ? (
+                  <>
+                    <View pointerEvents="none" style={styles.activeFill} />
+                    <View pointerEvents="none" style={styles.activeTopLine} />
+                  </>
+                ) : null}
+                <View style={styles.iconRow}>
+                  <Ionicons
+                    name={active ? tab.icon : tab.outline}
+                    size={20}
+                    color={active ? colors.accent : colors.muted}
+                  />
+                  {active ? <View style={styles.dot} /> : null}
+                </View>
+                <Text style={[styles.label, active && styles.labelActive]}>{t(tab.label)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
     </View>
   );
@@ -89,18 +91,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: space.xl,
   },
+  capsuleShadow: {
+    width: '100%',
+    maxWidth: 380,
+    borderRadius: radius.pill,
+    ...shadow.floating,
+  },
   capsule: {
     flexDirection: 'row',
     alignItems: 'stretch',
     width: '100%',
-    maxWidth: 380,
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.glassLine,
+    backgroundColor: 'rgba(20,17,14,0.6)',
     padding: 6,
     gap: 4,
     overflow: 'hidden',
-    ...shadow.floating,
   },
   hairline: {
     position: 'absolute',

@@ -65,43 +65,45 @@ export default function Home() {
         </Pressable>
       </View>
 
-      <View style={styles.hero}>
-        <Image source={heroImage} style={StyleSheet.absoluteFill} contentFit="cover" />
-        <LinearGradient
-          colors={['rgba(7,6,5,0.18)', 'rgba(7,6,5,0.34)', 'rgba(7,6,5,0.86)', colors.bg]}
-          locations={[0, 0.38, 0.78, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-        <View style={styles.heroChips}>
-          <View style={styles.heroChip}>
-            <Ionicons name="film-outline" size={12} color={colors.gold} />
-            <Text style={styles.heroChipText}>{t('5-minute AI film')}</Text>
+      <View style={styles.heroShadow}>
+        <View style={styles.hero}>
+          <Image source={heroImage} style={StyleSheet.absoluteFill} contentFit="cover" />
+          <LinearGradient
+            colors={['rgba(7,6,5,0.18)', 'rgba(7,6,5,0.34)', 'rgba(7,6,5,0.86)', colors.bg]}
+            locations={[0, 0.38, 0.78, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={styles.heroChips}>
+            <View style={styles.heroChip}>
+              <Ionicons name="film-outline" size={12} color={colors.gold} />
+              <Text style={styles.heroChipText}>{t('5-minute AI film')}</Text>
+            </View>
+            <View style={styles.heroChip}>
+              <Ionicons name="person-outline" size={12} color={colors.inkDim} />
+              <Text style={styles.heroChipText}>{t('Chef on camera')}</Text>
+            </View>
           </View>
-          <View style={styles.heroChip}>
-            <Ionicons name="person-outline" size={12} color={colors.inkDim} />
-            <Text style={styles.heroChipText}>{t('Chef on camera')}</Text>
-          </View>
-        </View>
 
-        <View style={styles.heroCopy}>
-          <Text style={styles.heroKicker}>{t('Photo · recipe · film')}</Text>
-          <Text style={styles.heroTitle}>{t('Your dish, directed like cinema.')}</Text>
-          <Text style={styles.heroBody}>
-            {t('One photo. A real chef, a written recipe and a five-minute cooking film in Chinese or English.')}
-          </Text>
-          <Button
-            title={t('Start with a photo')}
-            size="lg"
-            icon="camera"
-            onPress={() => router.push('/analyse')}
-            style={styles.heroCta}
-          />
-          <Button
-            title={t('Watch a sample film')}
-            variant="secondary"
-            icon="play"
-            onPress={() => router.push('/sample')}
-          />
+          <View style={styles.heroCopy}>
+            <Text style={styles.heroKicker}>{t('Photo · recipe · film')}</Text>
+            <Text style={styles.heroTitle}>{t('Your dish, directed like cinema.')}</Text>
+            <Text style={styles.heroBody}>
+              {t('One photo. A real chef, a written recipe and a five-minute cooking film in Chinese or English.')}
+            </Text>
+            <Button
+              title={t('Start with a photo')}
+              size="lg"
+              icon="camera"
+              onPress={() => router.push('/analyse')}
+              style={styles.heroCta}
+            />
+            <Button
+              title={t('Watch a sample film')}
+              variant="secondary"
+              icon="play"
+              onPress={() => router.push('/sample')}
+            />
+          </View>
         </View>
       </View>
 
@@ -128,7 +130,8 @@ export default function Home() {
         />
       </View>
 
-      <View style={styles.proCard}>
+      <View style={styles.proShadow}>
+        <View style={styles.proCard}>
         <LinearGradient
           colors={['rgba(255,122,69,0.24)', 'rgba(245,199,126,0.07)', 'rgba(20,16,13,0)']}
           start={{ x: 0, y: 0 }}
@@ -199,6 +202,7 @@ export default function Home() {
         {BILLING_SUPPORTED ? null : (
           <Text style={styles.fine}>{t('Pro subscriptions are available in the iOS app.')}</Text>
         )}
+        </View>
       </View>
 
       <SectionHeader
@@ -296,18 +300,20 @@ function ToolCard({
   onPress: () => void;
 }) {
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.tool, pressed && { opacity: 0.8, transform: [{ scale: 0.99 }] }]}>
-      <GlassLayer preset={glass.thin} sheen={false} />
-      <View pointerEvents="none" style={styles.toolHairline} />
-      <View style={styles.toolIcon}>
-        <Ionicons name={icon} size={20} color={colors.accent} />
-      </View>
-      <Text style={styles.toolTitle}>{title}</Text>
-      <Text style={styles.toolCaption}>{caption}</Text>
-    </Pressable>
+    <View style={styles.toolShadow}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.tool, pressed && { opacity: 0.8, transform: [{ scale: 0.99 }] }]}>
+        <GlassLayer preset={glass.thin} sheen={false} />
+        <View pointerEvents="none" style={styles.toolHairline} />
+        <View style={styles.toolIcon}>
+          <Ionicons name={icon} size={20} color={colors.accent} />
+        </View>
+        <Text style={styles.toolTitle}>{title}</Text>
+        <Text style={styles.toolCaption}>{caption}</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -367,6 +373,10 @@ const styles = StyleSheet.create({
   },
   planPillText: { ...type.tiny, color: colors.ink },
 
+  heroShadow: {
+    borderRadius: radius.xxl,
+    ...shadow.card,
+  },
   hero: {
     height: 470,
     borderRadius: radius.xxl,
@@ -375,7 +385,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.glassLine,
-    ...shadow.card,
   },
   heroChips: {
     position: 'absolute',
@@ -419,6 +428,7 @@ const styles = StyleSheet.create({
   trustDivider: { width: StyleSheet.hairlineWidth, height: 28, backgroundColor: colors.line },
 
   toolRow: { flexDirection: 'row', gap: space.md },
+  toolShadow: { flex: 1, borderRadius: radius.lg, ...shadow.card },
   tool: {
     flex: 1,
     borderRadius: radius.lg,
@@ -427,7 +437,6 @@ const styles = StyleSheet.create({
     padding: space.lg,
     gap: 4,
     overflow: 'hidden',
-    ...shadow.card,
   },
   toolHairline: {
     position: 'absolute',
@@ -449,6 +458,7 @@ const styles = StyleSheet.create({
   toolTitle: { ...type.bodyStrong, color: colors.ink },
   toolCaption: { ...type.small, color: colors.faint },
 
+  proShadow: { borderRadius: radius.xl, ...shadow.card },
   proCard: {
     borderRadius: radius.xl,
     borderWidth: StyleSheet.hairlineWidth,
@@ -456,7 +466,6 @@ const styles = StyleSheet.create({
     padding: space.lg,
     gap: space.md,
     overflow: 'hidden',
-    ...shadow.card,
   },
   proHairline: {
     position: 'absolute',
