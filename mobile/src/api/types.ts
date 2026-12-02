@@ -83,7 +83,14 @@ export type PreviewResult = {
 export type ProductionPlan = {
   videoPrompt: string;
   styleNotes: string;
-  scenes: { index: number; title: string; overlayText?: string; durationSec?: number }[];
+  scenes: {
+    index: number;
+    title: string;
+    action?: string;
+    referenceImagePrompt?: string;
+    overlayText?: string;
+    durationSec?: number;
+  }[];
 };
 
 export type PreviewView = {

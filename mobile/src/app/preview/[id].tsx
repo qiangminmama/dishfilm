@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { previewApi } from '../../api/endpoints';
-import type { PreviewView, StoryFrame } from '../../api/types';
+import type { PreviewView, ProductionPlan, StoryFrame } from '../../api/types';
 import {
   Artwork,
   Button,
@@ -268,6 +268,14 @@ export default function Preview() {
         </Card>
       ) : null}
 
+      {preview.plan && !active ? (
+        <ScriptCard
+          plan={preview.plan}
+          template={/demo/i.test(preview.result?.note ?? '')}
+          hasVideo={Boolean(videoUrl)}
+        />
+      ) : null}
+
       <View style={styles.recipeHero}>
         <Artwork seed={recipe.name} size={54} rounded={16} />
         <View style={styles.flex}>
@@ -313,7 +321,7 @@ export default function Preview() {
               <View key={frame.index} style={[styles.frame, index === 0 && { paddingTop: 0, borderTopWidth: 0 }]}>
                 <View style={styles.frameArtWrap}>
                   <Artwork seed={`${recipe.name}-${frame.index}`} size={52} rounded={14} showEmoji={false} />
-                  <Text style={styles.frameIndex}>{frame.index + 1}</Text>
+                  <Text style={styles.frameIndex}>{index + 1}</Text>
                 </View>
                 <View style={styles.flex}>
                   <View style={styles.frameTop}>
@@ -508,6 +516,96 @@ function VideoCard({ url }: { url: string }) {
   );
 }
 
+function ScriptCard({
+  plan,
+  template,
+  hasVideo,
+}: {
+  plan: ProductionPlan;
+  template: boolean;
+  hasVideo: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const scenes = plan.scenes ?? [];
+
+  return (
+    <Card style={styles.scriptCard}>
+      <View style={styles.scriptTop}>
+        <View style={styles.scriptTitleRow}>
+          <Ionicons name="document-text-outline" size={18} color={colors.accent} />
+          <Text style={styles.cardTitle}>{t('Production script')}</Text>
+        </View>
+        <Pill text={template ? t('Template') : t('AI script')} tone={template ? 'neutral' : 'good'} />
+      </View>
+
+      <Text style={styles.cardCaption}>
+        {template
+          ? t('Generated from the recipe steps by a template, not by an AI director.')
+          : t('Written by the director model before rendering.')}
+      </Text>
+
+      <View style={styles.scriptStatus}>
+        <Ionicons
+          name={hasVideo ? 'videocam-outline' : 'film-outline'}
+          size={14}
+          color={hasVideo ? colors.good : colors.gold}
+        />
+        <Text style={styles.scriptStatusText}>
+          {hasVideo
+            ? t('Video file rendered.')
+            : t('No video file was rendered. This is the storyboard only.')}
+        </Text>
+      </View>
+
+      <View style={styles.scriptBlock}>
+        <Text style={styles.scriptLabel}>{t('Video prompt')}</Text>
+        <Text style={styles.scriptPrompt} numberOfLines={expanded ? undefined : 3}>
+          {plan.videoPrompt}
+        </Text>
+        <Pressable
+          onPress={() => setExpanded((value) => !value)}
+          accessibilityRole="button"
+          hitSlop={8}
+          style={({ pressed }) => [styles.scriptToggleRow, pressed && { opacity: 0.6 }]}>
+          <Text style={styles.scriptToggle}>
+            {expanded ? t('Show less') : t('Show full prompt')}
+          </Text>
+          <Ionicons
+            name={expanded ? 'chevron-up' : 'chevron-down'}
+            size={13}
+            color={colors.accent}
+          />
+        </Pressable>
+      </View>
+
+      <View style={styles.scriptBlock}>
+        {scenes.map((scene) => (
+          <View key={scene.index} style={styles.scriptScene}>
+            <View style={styles.scriptSceneTop}>
+              <Text style={styles.scriptSceneTitle} numberOfLines={2}>
+                {t('Scene {index}', { index: scene.index })} · {scene.title}
+              </Text>
+              {scene.durationSec != null ? (
+                <Text style={styles.frameDuration}>{scene.durationSec}s</Text>
+              ) : null}
+            </View>
+            {scene.action ? <Text style={styles.cardCaption}>{scene.action}</Text> : null}
+            {scene.overlayText ? (
+              <Text style={styles.scriptOverlay}>
+                {t('On-screen caption: {text}', { text: scene.overlayText })}
+              </Text>
+            ) : null}
+          </View>
+        ))}
+      </View>
+
+      {plan.styleNotes ? (
+        <Text style={styles.scriptStyle}>{t('Style: {notes}', { notes: plan.styleNotes })}</Text>
+      ) : null}
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   footer: { gap: space.xs },
@@ -601,6 +699,26 @@ const styles = StyleSheet.create({
   failureTitle: { ...type.bodyStrong, color: colors.bad },
   noteCard: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   noteTitle: { ...type.smallStrong, color: colors.gold, marginBottom: 2 },
+  scriptCard: { gap: space.md },
+  scriptTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  scriptTitleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flex: 1 },
+  scriptStatus: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  scriptStatusText: { ...type.tiny, color: colors.muted, flex: 1 },
+  scriptBlock: { gap: space.sm },
+  scriptLabel: { ...type.tiny, color: colors.inkDim, textTransform: 'uppercase', letterSpacing: 0.6 },
+  scriptPrompt: { ...type.small, color: colors.inkDim, lineHeight: 19 },
+  scriptToggleRow: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
+  scriptToggle: { ...type.tiny, color: colors.accent, fontWeight: '700' },
+  scriptScene: {
+    gap: 3,
+    paddingTop: space.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+  },
+  scriptSceneTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  scriptSceneTitle: { ...type.bodyStrong, color: colors.ink, flex: 1 },
+  scriptOverlay: { ...type.tiny, color: colors.gold },
+  scriptStyle: { ...type.tiny, color: colors.muted, lineHeight: 17 },
   recipeHero: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   recipeTitle: { ...type.title, color: colors.ink },
   nutrition: { gap: space.md },
