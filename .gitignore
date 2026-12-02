@@ -33,6 +33,10 @@ backend/certs/*
 # Logs
 *.log
 
+# Built app packages (published as GitHub Release assets instead)
+*.ipa
+/build-out/
+
 # IDE / OS
 .idea/
 *.iml
