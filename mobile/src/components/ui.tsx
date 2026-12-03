@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactElement, ReactNode } from 'react';
+import type { ComponentProps, ReactElement, ReactNode, Ref } from 'react';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
   type RefreshControlProps,
+  type ScrollViewInstance,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -71,6 +72,8 @@ export function Screen({
   contentContainerStyle,
   refreshControl,
   footer,
+  scrollRef,
+  scrollId,
 }: {
   children: ReactNode;
   header?: ReactNode;
@@ -79,6 +82,8 @@ export function Screen({
   contentContainerStyle?: StyleProp<ViewStyle>;
   refreshControl?: ReactElement<RefreshControlProps>;
   footer?: ReactNode;
+  scrollRef?: Ref<ScrollViewInstance>;
+  scrollId?: string;
 }) {
   return (
     <View style={styles.screen}>
@@ -97,6 +102,8 @@ export function Screen({
         {header}
         {scroll ? (
           <ScrollView
+            nativeID={scrollId}
+            ref={scrollRef}
             style={styles.flex}
             contentContainerStyle={[styles.scrollContent, contentContainerStyle]}
             showsVerticalScrollIndicator={false}

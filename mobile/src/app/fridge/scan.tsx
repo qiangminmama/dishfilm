@@ -14,7 +14,7 @@ import { t } from '../../lib/i18n';
 import { pickFromCamera, pickFromLibrary, type PickedImage } from '../../lib/pickImage';
 import { colors, radius, space, type } from '../../lib/theme';
 
-type Draft = FridgeScannedItem & { keep: boolean };
+type Draft = Omit<FridgeScannedItem, 'quantity'> & { quantity: string; keep: boolean };
 
 export default function Scan() {
   const [photo, setPhoto] = useState<PickedImage | null>(null);
@@ -50,7 +50,9 @@ export default function Scan() {
       const result = await fridgeApi.scan(photo.uri, photo.mime);
       setScan(result);
       if (result.status === 'succeeded') {
-        setDrafts(result.items.map((item) => ({ ...item, keep: true })));
+        setDrafts(
+          result.items.map((item) => ({ ...item, quantity: item.quantity ?? '', keep: true })),
+        );
       } else {
         setError(result.error ?? t('We could not read this photo. Try again with better light.'));
       }
@@ -137,7 +139,7 @@ export default function Scan() {
             </View>
             <Text style={styles.stageTitle}>{t('Show us the shelf')}</Text>
             <Text style={styles.stageBody}>
-              {t('One clear photo of your fridge is enough. Labels help us read dates.')}
+              {t('One clear photo of your fridge is enough. We suggest the food and you confirm it.')}
             </Text>
           </View>
         )}
@@ -183,6 +185,12 @@ export default function Scan() {
           <View style={styles.tipRow}>
             <Ionicons name="shield-checkmark-outline" size={17} color={colors.gold} />
             <Text style={styles.tipText}>{t('Nothing is saved until you confirm the list below.')}</Text>
+          </View>
+          <View style={styles.tipRow}>
+            <Ionicons name="calendar-outline" size={17} color={colors.gold} />
+            <Text style={styles.tipText}>
+              {t('Shelf life is estimated by food type, not read from the printed date.')}
+            </Text>
           </View>
         </Card>
       ) : (

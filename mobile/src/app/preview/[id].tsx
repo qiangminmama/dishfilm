@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type LayoutChangeEvent,
+  type ScrollViewInstance,
+} from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -11,29 +22,38 @@ import {
   Button,
   Card,
   ErrorText,
-  IconButton,
-  Pill,
   ProgressBar,
   Screen,
   SectionHeader,
   Skeleton,
   Stat,
-  TopBar,
+  type IconName,
 } from '../../components/ui';
-import { shortDate, statusMeta } from '../../lib/art';
 import { messageFor } from '../../lib/errors';
 import { t } from '../../lib/i18n';
-import { colors, radius, space, type } from '../../lib/theme';
+import { colors, layout, radius, space, type } from '../../lib/theme';
 
 const POLL_MS = 3000;
 const TERMINAL = new Set(['succeeded', 'failed', 'cancelled']);
 
 export default function Preview() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { width: winWidth } = useWindowDimensions();
+  const contentWidth = Math.min(winWidth, layout.phoneWidth);
+  const mediaWidth = Math.max(0, contentWidth - 24);
+  // Keep the stage at the film's native 9:16 shape, so a 9:16 render fills it
+  // edge to edge instead of being letterboxed inside a short landscape box.
+  const mediaHeight = Math.round(mediaWidth * (16 / 9));
   const [preview, setPreview] = useState<PreviewView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [activeFrame, setActiveFrame] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
+  const attachScroll = useCallback((node: ScrollViewInstance | null) => {
+    scrollRef.current = node;
+  }, []);
+  const anchors = useRef<Record<string, number>>({});
 
   const load = useCallback(async function poll() {
     try {
@@ -55,7 +75,11 @@ export default function Preview() {
     };
   }, [load]);
 
-  async function run(key: string, action: () => Promise<PreviewView | void>, after?: (value: PreviewView | void) => void) {
+  async function run(
+    key: string,
+    action: () => Promise<PreviewView | void>,
+    after?: (value: PreviewView | void) => void,
+  ) {
     setBusy(key);
     setError(null);
     try {
@@ -70,12 +94,14 @@ export default function Preview() {
 
   if (!preview) {
     return (
-      <Screen header={<TopBar title={t('Your film')} back />} scroll>
+      <Screen
+        scroll
+        header={<PreviewTopBar title={t('Your film')} onBack={backToLibrary} />}>
         {error ? <ErrorText message={error} onRetry={load} /> : null}
-        <Skeleton height={240} radiusValue={radius.lg} />
+        <Skeleton height={430} radiusValue={radius.media} />
         <Skeleton height={54} width="70%" />
-        <Skeleton height={96} radiusValue={radius.lg} />
-        <Skeleton height={140} radiusValue={radius.lg} />
+        <Skeleton height={110} radiusValue={radius.card} />
+        <Skeleton height={150} radiusValue={radius.card} />
       </Screen>
     );
   }
@@ -86,7 +112,33 @@ export default function Preview() {
   const frames = preview.result?.storyboard ?? [];
   const videoUrl = preview.result?.videoUrl ?? null;
   const totalSeconds = frames.reduce((sum, frame) => sum + frame.durationSec, 0);
-  const meta = statusMeta(preview.status);
+  const frameIndex = Math.min(activeFrame, Math.max(0, frames.length - 1));
+  const subtitle = active
+    ? t('Rendering your film')
+    : `${t('AI film')} · ${t('{n} scenes', { n: frames.length })} · ${clock(totalSeconds)}`;
+
+  const remember = (key: string) => (event: LayoutChangeEvent) => {
+    anchors.current[key] = event.nativeEvent.layout.y;
+  };
+
+  const jump = (key: string) => {
+    const y = anchors.current[key];
+    if (typeof y !== 'number') return;
+    const target = Math.max(0, y - 8);
+    if (scrollRef.current) {
+      scrollRef.current.scrollTo({ y: target, animated: true });
+      return;
+    }
+    // Expo's web ScrollView does not always expose its instance ref. Fall back
+    // to the host node so the dock still navigates in the browser preview.
+    const webDocument = globalThis as unknown as {
+      document?: {
+        getElementById: (id: string) => { scrollTop: number } | null;
+      };
+    };
+    const node = webDocument.document?.getElementById('preview-scroll');
+    if (node) node.scrollTop = target;
+  };
 
   const save = () =>
     run('save', () => previewApi.setSaved(id, !preview.saved), (value) => {
@@ -119,39 +171,69 @@ export default function Preview() {
     }
   };
 
+  const saveAndShare = async () => {
+    if (busy) return;
+    if (!preview.saved) {
+      setBusy('save');
+      setError(null);
+      try {
+        const next = await previewApi.setSaved(id, true);
+        setPreview(next);
+      } catch (e) {
+        setError(messageFor(e));
+        setBusy(null);
+        return;
+      }
+      setBusy(null);
+    }
+    await share();
+  };
+
   const remove = () =>
     Alert.alert(t('Delete this film?'), t('The preview and its recipe will be removed from your library.'), [
       { text: t('Cancel'), style: 'cancel' },
       {
         text: t('Delete'),
         style: 'destructive',
-        onPress: () =>
-          run('delete', () => previewApi.remove(id), () => router.replace('/library')),
+        onPress: () => run('delete', () => previewApi.remove(id), () => router.replace('/library')),
       },
     ]);
+
+  const mediaStatus = succeeded
+    ? videoUrl
+      ? t('Ready')
+      : t('Sample film')
+    : preview.status === 'failed'
+      ? t('Failed')
+      : preview.status === 'cancelled'
+        ? t('Cancelled')
+        : t('Rendering');
+  const mediaTone = succeeded
+    ? videoUrl
+      ? colors.good
+      : colors.gold
+    : preview.status === 'failed'
+      ? colors.bad
+      : preview.status === 'cancelled'
+        ? colors.muted
+        : colors.accent;
 
   return (
     <Screen
       scroll
+      scrollRef={attachScroll}
+      scrollId="preview-scroll"
+      contentContainerStyle={[styles.content, { maxWidth: layout.phoneWidth, width: '100%', alignSelf: 'center' }]}
       header={
-        <TopBar
+        <PreviewTopBar
           title={recipe.name}
-          subtitle={t('Step 3 of 3 · {date}', { date: shortDate(preview.createdAt) })}
-          back
-          right={
-            succeeded ? (
-              <IconButton
-                name={preview.saved ? 'bookmark' : 'bookmark-outline'}
-                tone={preview.saved ? 'accent' : 'surface'}
-                label={preview.saved ? t('Remove from library') : t('Save to library')}
-                onPress={save}
-              />
-            ) : undefined
-          }
+          subtitle={subtitle}
+          onBack={backToLibrary}
+          onExport={succeeded ? share : undefined}
         />
       }
       footer={
-        <View style={styles.footer}>
+        <View style={[styles.footer, styles.footerNarrow]}>
           {active ? (
             <Button
               title={t('Cancel rendering')}
@@ -163,66 +245,97 @@ export default function Preview() {
             />
           ) : succeeded ? (
             <View style={styles.footerRow}>
-              <Button
-                title={preview.saved ? t('Saved') : t('Save')}
-                variant="secondary"
-                icon={preview.saved ? 'bookmark' : 'bookmark-outline'}
-                loading={busy === 'save'}
-                onPress={save}
-                style={styles.flex}
-              />
-              <Button
-                title={videoUrl ? t('Share film') : t('Share recipe')}
-                icon="share-outline"
+              <Pressable
                 onPress={share}
+                accessibilityRole="button"
+                accessibilityLabel={t('Share')}
+                style={({ pressed }) => [styles.shareCircle, pressed && { opacity: 0.65 }]}>
+                <Ionicons name="share-outline" size={19} color={colors.ink} />
+              </Pressable>
+              <Button
+                title={t('Save & share')}
+                size="lg"
+                icon={preview.saved ? 'checkmark' : 'bookmark-outline'}
+                loading={busy === 'save'}
+                onPress={saveAndShare}
                 style={styles.flex}
               />
             </View>
           ) : (
-            <Button title={t('Back to library')} variant="secondary" size="lg" onPress={() => router.replace('/library')} />
+            <Button
+              title={t('Back to library')}
+              variant="secondary"
+              size="lg"
+              onPress={() => router.replace('/library')}
+            />
           )}
         </View>
       }>
-      <View style={styles.hero}>
+      <View style={[styles.media, { height: mediaHeight }]}>
         {videoUrl ? (
-          <FilmPlayer url={videoUrl} rounded={radius.lg} />
+          <FilmPlayer
+            url={videoUrl}
+            rounded={0}
+            showBadge={false}
+            contentFit="contain"
+            poster={<Artwork seed={recipe.name} rounded={0} style={StyleSheet.absoluteFill} />}
+          />
         ) : succeeded ? (
-          <FilmPlayer sample rounded={radius.lg} />
+          <FilmPlayer sample rounded={0} showBadge={false} contentFit="contain" />
         ) : (
           <>
             <Artwork seed={recipe.name} rounded={0} style={StyleSheet.absoluteFill} />
             <LinearGradient
-              colors={['rgba(7,6,5,0.15)', 'rgba(7,6,5,0.7)']}
+              colors={['rgba(7,6,5,0.18)', 'rgba(7,6,5,0.55)', 'rgba(7,6,5,0.86)']}
+              pointerEvents="none"
               style={StyleSheet.absoluteFill}
             />
-            <View style={styles.heroCenter}>
-              <View style={styles.playBadge}>
-                {active ? (
-                  <Text style={styles.playPct}>{preview.progress}%</Text>
-                ) : (
-                  <Ionicons name="film-outline" size={26} color={colors.white} />
-                )}
-              </View>
-              <Text style={styles.heroTitle}>
-                {active ? t('Rendering your film') : preview.status === 'failed' ? t('Render failed') : t('Candidate film')}
-              </Text>
-              <Text style={styles.heroSub}>
-                {active
-                  ? t('Storyboard first, then the video. You can leave this screen.')
-                  : succeeded
-                    ? t('Your preview is ready. Save it to keep it in the library.')
-                    : t('This preview did not finish.')}
-              </Text>
+            <View style={styles.mediaCenter}>
+              {active ? (
+                <>
+                  <Text style={styles.percent}>{preview.progress}%</Text>
+                  <Text style={styles.mediaTitle}>{t('Rendering your film')}</Text>
+                  <Text style={styles.mediaSub}>
+                    {preview.status === 'queued'
+                      ? t('Queued behind other renders. We will start as soon as a slot opens.')
+                      : t('Writing scenes, shots and narration. This usually finishes in a minute or two.')}
+                  </Text>
+                </>
+              ) : preview.status === 'failed' ? (
+                <>
+                  <Ionicons name="alert-circle-outline" size={30} color={colors.bad} />
+                  <Text style={styles.mediaTitle}>{t('Render failed')}</Text>
+                  <Text style={styles.mediaSub}>{preview.error ?? t('This preview did not finish.')}</Text>
+                </>
+              ) : (
+                <>
+                  <Ionicons name="film-outline" size={30} color={colors.muted} />
+                  <Text style={styles.mediaTitle}>{t('Rendering cancelled')}</Text>
+                  <Text style={styles.mediaSub}>
+                    {t('Your monthly preview allowance was refunded. You can start again any time.')}
+                  </Text>
+                </>
+              )}
             </View>
           </>
         )}
-        <View style={styles.heroStatus}>
-          {!videoUrl && !succeeded ? <Pill text={meta.label} tone={meta.tone} /> : null}
+
+        <View pointerEvents="none" style={styles.mediaPills}>
+          <View style={styles.mediaPill}>
+            <View style={[styles.dot, { backgroundColor: mediaTone }]} />
+            <Text style={styles.mediaPillText}>{mediaStatus}</Text>
+          </View>
+          {succeeded ? (
+            <View style={styles.mediaPill}>
+              <Ionicons name="tv-outline" size={11} color="rgba(255,255,255,0.82)" />
+              <Text style={styles.mediaPillText}>HD</Text>
+            </View>
+          ) : null}
         </View>
       </View>
 
       {active ? (
-        <Card style={styles.progressCard}>
+        <View style={styles.flatCard}>
           <View style={styles.progressTop}>
             <Text style={styles.cardTitle}>{t('In the studio')}</Text>
             <Text style={styles.progressValue}>{preview.progress}%</Text>
@@ -233,11 +346,11 @@ export default function Preview() {
               ? t('Queued behind other renders. We will start as soon as a slot opens.')
               : t('Writing scenes, shots and narration. This usually finishes in a minute or two.')}
           </Text>
-        </Card>
+        </View>
       ) : null}
 
       {preview.status === 'failed' ? (
-        <Card style={styles.failureCard}>
+        <View style={[styles.flatCard, styles.failureCard]}>
           <View style={styles.failureRow}>
             <Ionicons name="alert-circle" size={20} color={colors.bad} />
             <Text style={styles.failureTitle}>{t('Preview could not be made')}</Text>
@@ -245,26 +358,96 @@ export default function Preview() {
           <Text style={styles.cardCaption}>
             {preview.error ?? t('Something went wrong while rendering. Your monthly allowance was refunded.')}
           </Text>
-        </Card>
+        </View>
       ) : null}
 
       {preview.status === 'cancelled' ? (
-        <Card style={styles.progressCard}>
+        <View style={styles.flatCard}>
           <Text style={styles.cardTitle}>{t('Rendering cancelled')}</Text>
           <Text style={styles.cardCaption}>
             {t('Your monthly preview allowance was refunded. You can start again any time.')}
           </Text>
-        </Card>
+        </View>
+      ) : null}
+
+      {frames.length > 0 ? (
+        <>
+          <View style={styles.sceneHead}>
+            <View style={styles.sceneTitleRow}>
+              <Text style={styles.sceneTitle}>{t('Storyboard')}</Text>
+              <Text style={styles.sceneCount}>{t('{n} scenes', { n: frames.length })}</Text>
+            </View>
+            <Text style={styles.sceneHint}>{t('Tap a scene')}</Text>
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.clipScroll}
+            contentContainerStyle={styles.clips}>
+            {frames.map((frame, index) => {
+              const selected = index === frameIndex;
+              const width = Math.max(64, Math.min(108, frame.durationSec * 7.5));
+              return (
+                <Pressable
+                  key={frame.index}
+                  onPress={() => setActiveFrame(index)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('Scene {index}', { index: index + 1 })}
+                  style={[styles.clip, { width }, selected && styles.clipSelected]}>
+                  <Artwork
+                    seed={`${recipe.name}-${frame.index}`}
+                    rounded={0}
+                    emojiSize={18}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <LinearGradient
+                    colors={['rgba(0,0,0,0.05)', 'rgba(0,0,0,0.62)']}
+                    pointerEvents="none"
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <Text style={styles.clipIndex}>{index + 1}</Text>
+                  <Text style={styles.clipTime}>{clock(frame.durationSec)}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          <Text style={styles.activeCaption} numberOfLines={2}>
+            {frames[frameIndex]?.caption}
+          </Text>
+        </>
+      ) : null}
+
+      {succeeded ? (
+        <View style={styles.options} onLayout={remember('voice')}>
+          <Option icon="mic-outline" label={t('Voiceover')} value={t(recipe.voice)} />
+          <Option icon="film-outline" label={t('Scenes')} value={String(frames.length)} />
+          <Option icon="time-outline" label={t('Duration')} value={clock(totalSeconds)} />
+        </View>
+      ) : null}
+
+      {succeeded ? (
+        <View style={styles.dock}>
+          <DockItem icon="document-text-outline" label={t('Recipe')} onPress={() => jump('recipe')} />
+          <DockItem icon="leaf-outline" label={t('Nutrition')} onPress={() => jump('nutrition')} />
+          <DockItem icon="film-outline" label={t('Storyboard')} onPress={() => jump('storyboard')} />
+          <DockItem icon="mic-outline" label={t('Voiceover')} onPress={() => jump('voice')} />
+          <DockItem
+            icon={preview.saved ? 'bookmark' : 'bookmark-outline'}
+            label={preview.saved ? t('Saved') : t('Save')}
+            onPress={save}
+          />
+          <DockItem icon="share-outline" label={t('Share')} onPress={share} />
+        </View>
       ) : null}
 
       {preview.result?.note ? (
-        <Card style={styles.noteCard}>
+        <View style={styles.noteCard}>
           <Ionicons name="information-circle-outline" size={18} color={colors.gold} />
           <View style={styles.flex}>
             <Text style={styles.noteTitle}>{t('Storyboard mode')}</Text>
             <Text style={styles.cardCaption}>{t(preview.result.note)}</Text>
           </View>
-        </Card>
+        </View>
       ) : null}
 
       {preview.plan && !active ? (
@@ -276,7 +459,7 @@ export default function Preview() {
         />
       ) : null}
 
-      <View style={styles.recipeHero}>
+      <View style={styles.recipeHero} onLayout={remember('recipe')}>
         <Artwork seed={recipe.name} size={54} rounded={16} />
         <View style={styles.flex}>
           <Text style={styles.recipeTitle} numberOfLines={2}>
@@ -292,55 +475,65 @@ export default function Preview() {
         </View>
       </View>
 
-      {recipe.nutrition ? (
-        <Card style={styles.nutrition}>
-          <View style={styles.statRow}>
-            <Stat value={Math.round(recipe.nutrition.kcal)} unit="kcal" label={t('Energy')} />
-            <View style={styles.statDivider} />
-            <Stat value={Math.round(recipe.nutrition.proteinG)} unit="g" label={t('Protein')} />
-            <View style={styles.statDivider} />
-            <Stat value={Math.round(recipe.nutrition.fatG)} unit="g" label={t('Fat')} />
-            <View style={styles.statDivider} />
-            <Stat value={Math.round(recipe.nutrition.carbsG)} unit="g" label={t('Carbs')} />
+      <View onLayout={remember('nutrition')}>
+        {recipe.nutrition ? (
+          <View style={styles.flatCard}>
+            <View style={styles.statRow}>
+              <Stat value={Math.round(recipe.nutrition.kcal)} unit="kcal" label={t('Energy')} />
+              <View style={styles.statDivider} />
+              <Stat value={Math.round(recipe.nutrition.proteinG)} unit="g" label={t('Protein')} />
+              <View style={styles.statDivider} />
+              <Stat value={Math.round(recipe.nutrition.fatG)} unit="g" label={t('Fat')} />
+              <View style={styles.statDivider} />
+              <Stat value={Math.round(recipe.nutrition.carbsG)} unit="g" label={t('Carbs')} />
+            </View>
+            <Text style={[styles.cardCaption, styles.nutritionNote]}>
+              {t('Estimated per serving, not a lab measurement.')}
+            </Text>
           </View>
-          <Text style={styles.cardCaption}>{t('Estimated per serving, not a lab measurement.')}</Text>
-        </Card>
-      ) : null}
+        ) : null}
+      </View>
 
-      {frames.length > 0 ? (
-        <>
-          <SectionHeader
-            title={t('Storyboard')}
-            caption={t('{scenes} scenes · about {minutes} min', {
-              scenes: frames.length,
-              minutes: Math.max(1, Math.round(totalSeconds / 60)),
-            })}
-          />
-          <Card style={styles.timeline}>
-            {frames.map((frame, index) => (
-              <View key={frame.index} style={[styles.frame, index === 0 && { paddingTop: 0, borderTopWidth: 0 }]}>
-                <View style={styles.frameArtWrap}>
-                  <Artwork seed={`${recipe.name}-${frame.index}`} size={52} rounded={14} showEmoji={false} />
-                  <Text style={styles.frameIndex}>{index + 1}</Text>
-                </View>
-                <View style={styles.flex}>
-                  <View style={styles.frameTop}>
-                    <Text style={styles.frameTitle} numberOfLines={2}>
-                      {frame.caption}
-                    </Text>
-                    <Text style={styles.frameDuration}>{frame.durationSec}s</Text>
+      <View onLayout={remember('storyboard')}>
+        {frames.length > 0 ? (
+          <>
+            <View style={styles.sectionPad}>
+              <SectionHeader
+                title={t('Storyboard')}
+                caption={t('{scenes} scenes · about {minutes} min', {
+                  scenes: frames.length,
+                  minutes: Math.max(1, Math.round(totalSeconds / 60)),
+                })}
+              />
+            </View>
+            <Card style={styles.timeline}>
+              {frames.map((frame, index) => (
+                <View key={frame.index} style={[styles.frame, index === 0 && { paddingTop: 0, borderTopWidth: 0 }]}>
+                  <View style={styles.frameArtWrap}>
+                    <Artwork seed={`${recipe.name}-${frame.index}`} size={52} rounded={14} emojiSize={18} />
+                    <Text style={styles.frameIndex}>{index + 1}</Text>
                   </View>
-                  {frame.detail?.trim() && frame.detail.trim() !== frame.caption.trim() ? (
-                    <Text style={styles.cardCaption}>{frame.detail}</Text>
-                  ) : null}
+                  <View style={styles.flex}>
+                    <View style={styles.frameTop}>
+                      <Text style={styles.frameTitle} numberOfLines={2}>
+                        {frame.caption}
+                      </Text>
+                      <Text style={styles.frameDuration}>{frame.durationSec}s</Text>
+                    </View>
+                    {frame.detail?.trim() && frame.detail.trim() !== frame.caption.trim() ? (
+                      <Text style={styles.cardCaption}>{frame.detail}</Text>
+                    ) : null}
+                  </View>
                 </View>
-              </View>
-            ))}
-          </Card>
-        </>
-      ) : null}
+              ))}
+            </Card>
+          </>
+        ) : null}
+      </View>
 
-      <SectionHeader title={t('Ingredients')} caption={t(recipe.unit)} />
+      <View style={styles.sectionPad}>
+        <SectionHeader title={t('Ingredients')} caption={t(recipe.unit)} />
+      </View>
       <Card style={styles.card}>
         {recipe.ingredients.map((ingredient, index) => (
           <View key={`${ingredient.name}-${index}`} style={styles.ingredientRow}>
@@ -358,7 +551,9 @@ export default function Preview() {
 
       {recipe.steps.length > 0 ? (
         <>
-          <SectionHeader title={t('Method')} caption={t('{n} steps', { n: recipe.steps.length })} />
+          <View style={styles.sectionPad}>
+            <SectionHeader title={t('Method')} caption={t('{n} steps', { n: recipe.steps.length })} />
+          </View>
           <Card style={styles.card}>
             {recipe.steps.map((step, index) => (
               <View key={`${step.title}-${index}`} style={styles.stepRow}>
@@ -375,7 +570,9 @@ export default function Preview() {
         </>
       ) : null}
 
-      <ErrorText message={error} />
+      <View style={styles.sectionPad}>
+        <ErrorText message={error} />
+      </View>
 
       <Pressable
         onPress={remove}
@@ -386,6 +583,82 @@ export default function Preview() {
         <Text style={styles.deleteText}>{busy === 'delete' ? t('Deleting…') : t('Delete this film')}</Text>
       </Pressable>
     </Screen>
+  );
+}
+
+function PreviewTopBar({
+  title,
+  subtitle,
+  onBack,
+  onExport,
+}: {
+  title: string;
+  subtitle?: string;
+  onBack: () => void;
+  onExport?: () => void;
+}) {
+  return (
+    <View style={styles.topBar}>
+      <Pressable
+        onPress={onBack}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityLabel={t('Go back')}
+        style={({ pressed }) => [styles.backButton, pressed && { opacity: 0.6 }]}>
+        <Ionicons name="chevron-back" size={22} color={colors.ink} />
+      </Pressable>
+      <View style={styles.topCenter}>
+        <Text style={styles.topTitle} numberOfLines={1}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text style={styles.topSub} numberOfLines={1}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {onExport ? (
+        <Pressable
+          onPress={onExport}
+          accessibilityRole="button"
+          accessibilityLabel={t('Export')}
+          style={({ pressed }) => [styles.exportPill, pressed && { opacity: 0.8 }]}>
+          <LinearGradient
+            colors={['#FFCDA4', '#FF8A55', '#EE5F28']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <Ionicons name="share-outline" size={13} color="#2A1206" />
+          <Text style={styles.exportText}>{t('Export')}</Text>
+        </Pressable>
+      ) : (
+        <View style={styles.exportSpacer} />
+      )}
+    </View>
+  );
+}
+
+function Option({ icon, label, value }: { icon: IconName; label: string; value: string }) {
+  return (
+    <View style={styles.option}>
+      <Ionicons name={icon} size={13} color={colors.faint} />
+      <Text style={styles.optionLabel}>{label}</Text>
+      <Text style={styles.optionValue}>{value}</Text>
+    </View>
+  );
+}
+
+function DockItem({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [styles.dockItem, pressed && { opacity: 0.55 }]}>
+      <Ionicons name={icon} size={21} color={colors.muted} />
+      <Text style={styles.dockLabel}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -410,7 +683,9 @@ function ScriptCard({
           <Ionicons name="document-text-outline" size={18} color={colors.accent} />
           <Text style={styles.cardTitle}>{t('Production script')}</Text>
         </View>
-        <Pill text={template ? t('Template') : t('AI script')} tone={template ? 'neutral' : 'good'} />
+        <View style={styles.scriptBadge}>
+          <Text style={styles.scriptBadgeText}>{template ? t('Template') : t('AI script')}</Text>
+        </View>
       </View>
 
       <Text style={styles.cardCaption}>
@@ -444,14 +719,8 @@ function ScriptCard({
           accessibilityRole="button"
           hitSlop={8}
           style={({ pressed }) => [styles.scriptToggleRow, pressed && { opacity: 0.6 }]}>
-          <Text style={styles.scriptToggle}>
-            {expanded ? t('Show less') : t('Show full prompt')}
-          </Text>
-          <Ionicons
-            name={expanded ? 'chevron-up' : 'chevron-down'}
-            size={13}
-            color={colors.accent}
-          />
+          <Text style={styles.scriptToggle}>{expanded ? t('Show less') : t('Show full prompt')}</Text>
+          <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={13} color={colors.accent} />
         </Pressable>
       </View>
 
@@ -476,109 +745,216 @@ function ScriptCard({
         ))}
       </View>
 
-      {plan.styleNotes ? (
-        <Text style={styles.scriptStyle}>{t('Style: {notes}', { notes: plan.styleNotes })}</Text>
-      ) : null}
+      {plan.styleNotes ? <Text style={styles.scriptStyle}>{t('Style: {notes}', { notes: plan.styleNotes })}</Text> : null}
     </Card>
   );
 }
 
+function backToLibrary() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/library');
+}
+
+function clock(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const rest = Math.round(seconds % 60);
+  return `${minutes}:${String(rest).padStart(2, '0')}`;
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  footer: { gap: space.xs },
-  footerRow: { flexDirection: 'row', gap: space.md },
-  hero: {
-    height: 430,
-    borderRadius: radius.lg,
-    overflow: 'hidden',
-    backgroundColor: colors.card,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  heroCenter: { alignItems: 'center', gap: space.xs, paddingHorizontal: space.xl },
-  playBadge: {
-    width: 66,
-    height: 66,
-    borderRadius: 33,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(11,10,9,0.55)',
-    borderWidth: 1,
-    borderColor: 'rgba(248,243,236,0.28)',
-    marginBottom: space.sm,
-  },
-  playPct: { ...type.heading, color: colors.white },
-  heroTitle: { ...type.heading, color: colors.white, textAlign: 'center' },
-  heroSub: { ...type.small, color: colors.inkDim, textAlign: 'center', maxWidth: 290 },
-  heroStatus: {
-    position: 'absolute',
-    top: space.md,
-    left: space.md,
-    borderRadius: radius.pill,
-    padding: 2,
-    backgroundColor: 'rgba(11,10,9,0.62)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(248,243,236,0.16)',
-  },
-  playerTop: { position: 'absolute', top: space.md, right: space.md },
-  playerBadge: {
+  content: { padding: 0, paddingBottom: 120, gap: 0 },
+  sectionPad: { paddingHorizontal: space.lg },
+
+  topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(11,10,9,0.55)',
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(248,243,236,0.24)',
-    paddingHorizontal: 9,
-    paddingVertical: 5,
+    gap: space.sm,
+    width: '100%',
+    maxWidth: layout.phoneWidth,
+    alignSelf: 'center',
+    minHeight: 54,
+    paddingHorizontal: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.hairline,
+    backgroundColor: colors.panel,
   },
-  playerBadgeText: { ...type.tiny, color: colors.white },
-  playerBottom: { position: 'absolute', left: space.lg, right: space.lg, bottom: space.md, gap: 3 },
-  playerCaption: { ...type.heading, color: colors.white },
-  playerDetail: { ...type.tiny, color: colors.inkDim, lineHeight: 16 },
-  playerControls: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.sm },
-  playerTrack: {
-    flex: 1,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: 'rgba(248,243,236,0.22)',
+  backButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  topCenter: { flex: 1, alignItems: 'center' },
+  topTitle: { fontSize: 13.5, fontWeight: '700', color: colors.ink, letterSpacing: 0.1 },
+  topSub: { ...type.tiny, color: colors.faint, fontWeight: '500', marginTop: 1 },
+  exportPill: {
+    height: 30,
+    borderRadius: 15,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     overflow: 'hidden',
   },
-  playerFill: { height: 3, borderRadius: 2, backgroundColor: colors.accent },
-  playerTime: { ...type.tiny, color: colors.inkDim },
-  videoOverlay: {
+  exportText: { fontSize: 11, fontWeight: '800', color: '#2A1206' },
+  exportSpacer: { width: 64 },
+
+  media: {
+    marginHorizontal: 12,
+    marginTop: 6,
+    borderRadius: radius.media,
+    overflow: 'hidden',
+    backgroundColor: colors.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.glassLineSoft,
+  },
+  mediaCenter: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space.sm,
-    padding: space.xl,
-    backgroundColor: 'rgba(7,6,5,0.6)',
+    gap: 5,
+    paddingHorizontal: space.xl,
   },
-  videoTitle: { ...type.bodyStrong, color: colors.white, textAlign: 'center' },
-  videoHint: { ...type.small, color: colors.inkDim, textAlign: 'center' },
-  videoRetry: {
-    marginTop: space.xs,
-    borderRadius: radius.pill,
-    paddingHorizontal: space.lg,
-    paddingVertical: 7,
-    backgroundColor: 'rgba(248,243,236,0.14)',
+  percent: { fontSize: 28, fontWeight: '800', letterSpacing: -0.8, color: colors.white },
+  mediaTitle: { ...type.bodyStrong, color: colors.white, textAlign: 'center' },
+  mediaSub: { ...type.small, color: colors.inkDim, textAlign: 'center', maxWidth: 290 },
+  mediaPills: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    right: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  mediaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: 22,
+    paddingHorizontal: 8,
+    borderRadius: 11,
+    backgroundColor: 'rgba(8,7,6,0.5)',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(248,243,236,0.3)',
+    borderColor: 'rgba(255,255,255,0.16)',
   },
-  videoRetryText: { ...type.smallStrong, color: colors.white },
-  progressCard: { gap: space.md },
+  mediaPillText: { fontSize: 9, fontWeight: '600', color: 'rgba(255,255,255,0.9)', letterSpacing: 0.2 },
+  dot: { width: 4, height: 4, borderRadius: 2 },
+
+  sceneHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.lg,
+    paddingTop: 14,
+    paddingBottom: 8,
+  },
+  sceneTitleRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  sceneTitle: { fontSize: 13, fontWeight: '700', color: colors.ink },
+  sceneCount: { fontSize: 10, color: colors.faint },
+  sceneHint: { fontSize: 9.5, color: colors.accent },
+  clipScroll: { flexGrow: 0 },
+  clips: { paddingHorizontal: space.lg, gap: 6 },
+  clip: { height: 46, borderRadius: 6, overflow: 'hidden', backgroundColor: colors.card, opacity: 0.8 },
+  clipSelected: { opacity: 1, borderWidth: 2, borderColor: colors.accent, borderRadius: 7 },
+  clipIndex: {
+    position: 'absolute',
+    top: 3,
+    left: 4,
+    fontSize: 8,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.9)',
+  },
+  clipTime: {
+    position: 'absolute',
+    right: 3,
+    bottom: 3,
+    fontSize: 7.5,
+    paddingHorizontal: 3,
+    paddingVertical: 1,
+    borderRadius: 3,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    color: colors.white,
+  },
+  activeCaption: {
+    ...type.small,
+    color: colors.inkDim,
+    paddingHorizontal: space.lg,
+    paddingTop: 8,
+    lineHeight: 18,
+  },
+
+  options: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    paddingHorizontal: space.lg,
+    paddingTop: 14,
+  },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: 30,
+    paddingHorizontal: 9,
+    borderRadius: 15,
+    backgroundColor: 'rgba(255,255,255,0.045)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
+  },
+  optionLabel: { fontSize: 9, color: colors.faint },
+  optionValue: { fontSize: 9.5, fontWeight: '600', color: '#E4DACE' },
+
+  dock: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.lg,
+    paddingTop: 16,
+    paddingBottom: 4,
+  },
+  dockItem: { flex: 1, alignItems: 'center', gap: 6 },
+  dockLabel: { fontSize: 9, color: colors.faint, letterSpacing: 0.2 },
+
+  flatCard: {
+    marginHorizontal: space.lg,
+    marginTop: space.lg,
+    padding: space.lg,
+    gap: space.md,
+    borderRadius: radius.card,
+    backgroundColor: colors.panelHigh,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
+  },
+  failureCard: { borderColor: 'rgba(255,122,107,0.35)' },
   progressTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   progressValue: { ...type.subheading, color: colors.accent },
-  cardTitle: { ...type.heading, color: colors.ink },
+  cardTitle: { ...type.bodyStrong, color: colors.ink },
   cardCaption: { ...type.small, color: colors.muted },
-  failureCard: { gap: space.sm, borderColor: 'rgba(255,111,97,0.4)' },
   failureRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   failureTitle: { ...type.bodyStrong, color: colors.bad },
-  noteCard: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+
+  noteCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: space.sm,
+    marginHorizontal: space.lg,
+    marginTop: space.lg,
+    padding: space.md,
+    borderRadius: radius.card,
+    backgroundColor: 'rgba(245,199,126,0.06)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(245,199,126,0.2)',
+  },
   noteTitle: { ...type.smallStrong, color: colors.gold, marginBottom: 2 },
-  scriptCard: { gap: space.md },
+
+  scriptCard: { marginHorizontal: space.lg, marginTop: space.lg, gap: space.md },
   scriptTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   scriptTitleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flex: 1 },
+  scriptBadge: {
+    borderRadius: 5,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
+  },
+  scriptBadgeText: { fontSize: 8.5, fontWeight: '700', color: colors.muted },
   scriptStatus: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   scriptStatusText: { ...type.tiny, color: colors.muted, flex: 1 },
   scriptBlock: { gap: space.sm },
@@ -596,12 +972,25 @@ const styles = StyleSheet.create({
   scriptSceneTitle: { ...type.bodyStrong, color: colors.ink, flex: 1 },
   scriptOverlay: { ...type.tiny, color: colors.gold },
   scriptStyle: { ...type.tiny, color: colors.muted, lineHeight: 17 },
-  recipeHero: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+
+  recipeHero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    paddingTop: space.xl,
+  },
   recipeTitle: { ...type.title, color: colors.ink },
-  nutrition: { gap: space.md },
+  nutritionNote: { marginTop: 2 },
   statRow: { flexDirection: 'row', alignItems: 'center' },
-  statDivider: { width: StyleSheet.hairlineWidth, height: 32, backgroundColor: colors.line, marginHorizontal: space.sm },
-  timeline: { gap: 0 },
+  statDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 32,
+    backgroundColor: colors.line,
+    marginHorizontal: space.sm,
+  },
+
+  timeline: { marginHorizontal: space.lg, gap: 0 },
   frame: {
     flexDirection: 'row',
     gap: space.md,
@@ -623,7 +1012,8 @@ const styles = StyleSheet.create({
   frameTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   frameTitle: { ...type.bodyStrong, color: colors.ink, flex: 1 },
   frameDuration: { ...type.tiny, color: colors.accent, fontWeight: '700' },
-  card: { gap: space.md },
+
+  card: { marginHorizontal: space.lg, gap: space.md },
   ingredientRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   ingredientDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.accent },
   ingredientName: { ...type.body, color: colors.inkDim, flex: 1 },
@@ -641,12 +1031,27 @@ const styles = StyleSheet.create({
   },
   stepNumberText: { ...type.tiny, color: colors.accent },
   stepTitle: { ...type.bodyStrong, color: colors.ink, marginBottom: 2 },
+
+  footer: { gap: space.xs },
+  footerNarrow: { width: '100%', maxWidth: layout.phoneWidth, alignSelf: 'center' },
+  footerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  shareCircle: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.panelHigh,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairlineStrong,
+  },
+
   deleteRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.sm,
-    paddingVertical: space.md,
+    paddingVertical: space.lg,
   },
   deleteText: { ...type.smallStrong, color: colors.bad },
 });

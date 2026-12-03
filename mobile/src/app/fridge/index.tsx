@@ -125,7 +125,7 @@ export default function Fridge() {
           <View style={styles.flex}>
             <Text style={styles.scanKicker}>{t('One photo')}</Text>
             <Text style={styles.scanTitle}>{t('Scan a shelf')}</Text>
-            <Text style={styles.scanBody}>{t('We read the labels, quantities and best-before dates for you.')}</Text>
+            <Text style={styles.scanBody}>{t('We suggest what is inside and estimate shelf life — you confirm the list.')}</Text>
           </View>
           <Ionicons name="arrow-forward" size={18} color={colors.inkDim} />
         </View>
@@ -162,7 +162,7 @@ export default function Fridge() {
                   {item.name}
                 </Text>
                 <Text style={styles.itemMeta}>
-                  {item.quantity} · {t(item.category)}
+                  {item.quantity ? `${item.quantity} · ` : ''}{t(item.category)}
                 </Text>
               </View>
               <Pill

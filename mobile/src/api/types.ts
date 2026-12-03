@@ -130,7 +130,7 @@ export type RecognitionConfirm = {
   voice: string;
 };
 
-export type FridgeScannedItem = { name: string; category: string; quantity: string };
+export type FridgeScannedItem = { name: string; category: string; quantity: string | null };
 
 export type FridgeScanView = {
   id: string;
@@ -144,7 +144,7 @@ export type FridgeItem = {
   id: string;
   name: string;
   category: string;
-  quantity: string;
+  quantity: string | null;
   addedAt: string;
   expiresOn: string;
   daysInFridge: number;

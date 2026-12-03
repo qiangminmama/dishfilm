@@ -13,10 +13,16 @@ export const colors = {
   // Surfaces — warm cinema black, so food photography and ember light stay warm
   bg: '#070606',
   bgElevated: '#0E0C0A',
+  panel: '#0B0A09',
+  panelHigh: '#13100D',
   card: '#14100D',
   cardHigh: '#1D1814',
   soft: '#251F19',
   paper: '#070606', // legacy alias
+
+  // Flat hairlines for the Wink-style primary screens
+  hairline: 'rgba(255,255,255,0.07)',
+  hairlineStrong: 'rgba(255,255,255,0.14)',
 
   // Frosted glass surfaces — warm translucent tints, never blue-grey
   glass: 'rgba(38,32,26,0.38)',
@@ -70,13 +76,13 @@ export const gradients = {
   glassEdge: ['rgba(255,255,255,0.22)', 'rgba(255,255,255,0.05)'] as const,
 };
 
-export const radius = { xs: 8, sm: 12, md: 18, lg: 24, xl: 30, xxl: 36, pill: 999 };
+export const radius = { xs: 8, sm: 12, md: 18, lg: 24, xl: 30, xxl: 36, media: 17, card: 12, pill: 999 };
 
 /**
  * Phone-first screens stay readable on iPad by capping the content column and
  * centring it, like a magazine edition rather than a stretched phone.
  */
-export const layout = { maxContentWidth: 760 };
+export const layout = { maxContentWidth: 760, phoneWidth: 560 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 };
 

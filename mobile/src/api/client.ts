@@ -24,10 +24,14 @@ type RequestOptions = {
   body?: Json;
   /** Skip the bearer token (used for the anonymous login call). */
   anonymous?: boolean;
+  /** Override the default 20 s timeout for slow AI calls. */
+  timeoutMs?: number;
 };
 
 const REQUEST_TIMEOUT_MS = 20_000;
-const UPLOAD_TIMEOUT_MS = 60_000;
+const UPLOAD_TIMEOUT_MS = 120_000;
+/** Recognition and fridge scans are synchronous vision calls; production takes 45-95 s. */
+const SLOW_REQUEST_TIMEOUT_MS = 240_000;
 
 /** A stalled radio used to hang the whole screen forever, so every call is bounded. */
 async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
@@ -86,7 +90,7 @@ async function request<T>(path: string, opts: RequestOptions = {}, retry = true)
         headers,
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       },
-      REQUEST_TIMEOUT_MS,
+      opts.timeoutMs ?? REQUEST_TIMEOUT_MS,
     );
   } catch (e) {
     throw networkError(e);
@@ -170,6 +174,9 @@ export async function uploadImage(uri: string, mime: string, retry = true): Prom
 export const api = {
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, body?: Json) => request<T>(path, { method: 'POST', body: body ?? {} }),
+  /** POST for synchronous AI work (recognition, fridge scan) that can take minutes. */
+  postSlow: <T>(path: string, body?: Json, timeoutMs = SLOW_REQUEST_TIMEOUT_MS) =>
+    request<T>(path, { method: 'POST', body: body ?? {}, timeoutMs }),
   /** POST without a bearer token, for the public recovery endpoint. */
   postPublic: <T>(path: string, body?: Json) =>
     request<T>(path, { method: 'POST', body: body ?? {}, anonymous: true }),

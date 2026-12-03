@@ -1,507 +1,356 @@
 import { useCallback, useState } from 'react';
 import { Image } from 'expo-image';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { accountApi, previewApi } from '../api/endpoints';
-import type { Me, PreviewView } from '../api/types';
-import {
-  Artwork,
-  Button,
-  Card,
-  GlassLayer,
-  Pill,
-  Screen,
-  SectionHeader,
-  Skeleton,
-  UsageMeter,
-  type IconName,
-} from '../components/ui';
-import { heroImage, shortDate, statusMeta } from '../lib/art';
-import { BILLING_SUPPORTED } from '../lib/billing';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { accountApi } from '../api/endpoints';
+import type { Me } from '../api/types';
+import type { IconName } from '../components/ui';
+import { heroImage } from '../lib/art';
 import { t } from '../lib/i18n';
-import { colors, glass, radius, shadow, space, type } from '../lib/theme';
+import { colors, layout, type } from '../lib/theme';
+
+/** The four-by-three tool grid. Every tile lands on a real screen. */
+const TOOLS: { icon: IconName; label: string; onPress: () => void }[] = [
+  { icon: 'scan-outline', label: 'Dish recognition', onPress: () => router.push('/analyse') },
+  { icon: 'leaf-outline', label: 'Nutrition', onPress: () => router.push('/analyse') },
+  { icon: 'film-outline', label: 'Storyboard script', onPress: () => router.push('/library') },
+  { icon: 'mic-outline', label: 'AI voice', onPress: () => router.push('/sample') },
+  { icon: 'aperture-outline', label: 'Style', onPress: () => router.push('/sample') },
+  { icon: 'time-outline', label: 'Recently drafted', onPress: () => router.push('/library') },
+  { icon: 'language-outline', label: 'Bilingual', onPress: () => router.push('/settings') },
+  { icon: 'bookmark-outline', label: 'My saves', onPress: () => router.push('/library') },
+  { icon: 'sparkles', label: 'Enhance quality', onPress: () => router.push('/paywall') },
+  { icon: 'water-outline', label: 'Watermark-free', onPress: () => router.push('/paywall') },
+  { icon: 'save-outline', label: 'Save draft', onPress: () => router.push('/library') },
+  { icon: 'diamond-outline', label: 'Membership', onPress: () => router.push('/paywall') },
+];
 
 export default function Home() {
+  const insets = useSafeAreaInsets();
+  const { width, height: winHeight } = useWindowDimensions();
   const [me, setMe] = useState<Me | null>(null);
-  const [previews, setPreviews] = useState<PreviewView[] | null>(null);
+  const contentWidth = Math.min(width, layout.phoneWidth);
+  const heroHeight = Math.min(680, Math.max(440, Math.round(winHeight * 0.56)));
+  const tablet = width >= 700;
 
   useFocusEffect(
     useCallback(() => {
       accountApi.me().then(setMe).catch(() => setMe(null));
-      previewApi
-        .list(false)
-        .then((list) => setPreviews(list))
-        .catch(() => setPreviews([]));
     }, []),
   );
 
-  const saved = previews?.filter((p) => p.saved).length ?? 0;
-  const recent = (previews ?? []).slice(0, 6);
   const pro = me?.plan === 'pro';
 
   return (
-    <Screen scroll contentContainerStyle={styles.content}>
-      <View style={styles.header}>
-        <View style={styles.brand}>
-          <View style={styles.brandMark}>
-            <Ionicons name="flame" size={15} color="#1A0E09" />
-          </View>
-          <Text style={styles.brandText}>DISHFILM</Text>
-        </View>
-        <Pressable
-          onPress={() => router.push('/settings')}
-          accessibilityRole="button"
-          accessibilityLabel={t('Open profile')}
-          style={({ pressed }) => [styles.planPill, pressed && { opacity: 0.7 }]}>
-          <GlassLayer preset={glass.ultraThin} sheen={false} />
-          <Ionicons
-            name={pro ? 'sparkles' : 'person-outline'}
-            size={12}
-            color={pro ? colors.gold : colors.inkDim}
-          />
-          <Text style={styles.planPillText}>{pro ? t('Pro') : t('Free plan')}</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.heroShadow}>
-        <View style={styles.hero}>
+    <View style={styles.root}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.scroll, { alignItems: 'center' }]}
+        bounces={false}>
+        <View style={{ width: contentWidth }}>
+        <View style={[styles.hero, { height: heroHeight }]}>
           <Image source={heroImage} style={StyleSheet.absoluteFill} contentFit="cover" />
           <LinearGradient
-            colors={['rgba(7,6,5,0.18)', 'rgba(7,6,5,0.34)', 'rgba(7,6,5,0.86)', colors.bg]}
-            locations={[0, 0.38, 0.78, 1]}
+            colors={[
+              'rgba(5,4,3,0.8)',
+              'rgba(5,4,3,0.16)',
+              'rgba(5,4,3,0.34)',
+              'rgba(7,6,5,0.94)',
+              colors.panel,
+            ]}
+            locations={[0, 0.3, 0.6, 0.88, 1]}
+            pointerEvents="none"
             style={StyleSheet.absoluteFill}
           />
-          <View style={styles.heroChips}>
-            <View style={styles.heroChip}>
-              <Ionicons name="film-outline" size={12} color={colors.gold} />
-              <Text style={styles.heroChipText}>{t('5-minute AI film')}</Text>
+
+          <View style={[styles.heroTop, { paddingTop: Math.max(insets.top + 10, 18) }]}>
+            <View style={styles.wordmarkRow}>
+              <Text style={styles.wordmark}>DishFilm</Text>
+              <Ionicons name="sparkles" size={11} color={colors.accent} />
             </View>
-            <View style={styles.heroChip}>
-              <Ionicons name="person-outline" size={12} color={colors.inkDim} />
-              <Text style={styles.heroChipText}>{t('Chef on camera')}</Text>
-            </View>
+            <Pressable
+              onPress={() => router.push('/library')}
+              accessibilityRole="button"
+              accessibilityLabel={t('Library')}
+              hitSlop={8}
+              style={({ pressed }) => [styles.heart, pressed && styles.pressed]}>
+              <Ionicons name="heart-outline" size={18} color={colors.white} />
+            </Pressable>
           </View>
 
-          <View style={styles.heroCopy}>
-            <Text style={styles.heroKicker}>{t('Photo · recipe · film')}</Text>
-            <Text style={styles.heroTitle}>{t('Your dish, directed like cinema.')}</Text>
-            <Text style={styles.heroBody}>
-              {t('One photo. A real chef, a written recipe and a five-minute cooking film in Chinese or English.')}
-            </Text>
-            <Button
-              title={t('Start with a photo')}
-              size="lg"
-              icon="camera"
-              onPress={() => router.push('/analyse')}
-              style={styles.heroCta}
-            />
-            <Button
-              title={t('Watch a sample film')}
-              variant="secondary"
-              icon="play"
-              onPress={() => router.push('/sample')}
-            />
-          </View>
-        </View>
-      </View>
-
-      <View style={styles.trustRow}>
-        <Trust icon="person" label={t('Real chef')} sub={t('Not a slideshow')} />
-        <View style={styles.trustDivider} />
-        <Trust icon="language" label={t('中文 + English')} sub={t('Two full versions')} />
-        <View style={styles.trustDivider} />
-        <Trust icon="time" label={t('5 minutes')} sub={t('Step by step')} />
-      </View>
-
-      <View style={styles.toolRow}>
-        <ToolCard
-          icon="snow-outline"
-          title={t('My fridge')}
-          caption={t('Track what you have')}
-          onPress={() => router.push('/fridge')}
-        />
-        <ToolCard
-          icon="albums-outline"
-          title={t('Saved films')}
-          caption={saved > 0 ? t('{n} kept', { n: saved }) : t('Nothing saved yet')}
-          onPress={() => router.push('/library')}
-        />
-      </View>
-
-      <View style={styles.proShadow}>
-        <View style={styles.proCard}>
-        <LinearGradient
-          colors={['rgba(255,122,69,0.24)', 'rgba(245,199,126,0.07)', 'rgba(20,16,13,0)']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-        <GlassLayer preset={glass.regular} sheen={false} />
-        <View pointerEvents="none" style={styles.proHairline} />
-
-        <View style={styles.proTop}>
-          <View style={styles.flex}>
-            <Text style={styles.cardKicker}>{t('This month')}</Text>
-            <Text style={styles.cardTitle}>{pro ? t('DishFilm Pro') : t('Free plan')}</Text>
-          </View>
-          <Pill
-            text={pro ? t('Pro') : t('Free')}
-            tone={pro ? 'good' : 'neutral'}
-            icon={pro ? 'sparkles' : undefined}
-          />
-        </View>
-
-        {me ? (
-          <View style={styles.meters}>
-            <UsageMeter
-              icon="videocam-outline"
-              label={t('Video previews')}
-              used={me.previews.used}
-              limit={me.previews.limit}
-            />
-            <UsageMeter
-              icon="scan-outline"
-              label={t('Photo analyses')}
-              used={me.recognitions.used}
-              limit={me.recognitions.limit}
-            />
-          </View>
-        ) : (
-          <View style={styles.meters}>
-            <Skeleton height={14} width="55%" />
-            <Skeleton height={6} />
-            <Skeleton height={14} width="45%" />
-            <Skeleton height={6} />
-          </View>
-        )}
-
-        {pro ? (
-          <Button
-            title={t('Manage subscription')}
-            variant="secondary"
-            icon="settings-outline"
-            size="sm"
-            onPress={() => router.push('/settings')}
-          />
-        ) : (
-          <>
-            <View style={styles.proBenefits}>
-              <Benefit text={t('60 films a month')} />
-              <Benefit text={t('Both languages')} />
-              <Benefit text={t('No watermark')} />
-            </View>
-            <Button
-              title={t('Unlock DishFilm Pro')}
+          <View style={styles.heroActions}>
+            <HeroAction icon="camera-outline" label={t('Photo')} onPress={() => router.push('/analyse')} />
+            <HeroAction
+              primary
               icon="sparkles"
-              onPress={() => router.push('/paywall')}
+              label={t('Generate film')}
+              onPress={() => router.push('/analyse')}
             />
-          </>
-        )}
-        {BILLING_SUPPORTED ? null : (
-          <Text style={styles.fine}>{t('Pro subscriptions are available in the iOS app.')}</Text>
-        )}
-        </View>
-      </View>
-
-      <SectionHeader
-        title={t('Recent films')}
-        caption={recent.length > 0 ? t('Pick up where you left off') : undefined}
-        action={t('Library')}
-        onAction={() => router.push('/library')}
-      />
-
-      {previews === null ? (
-        <View style={styles.recentRow}>
-          <Skeleton height={176} width={168} radiusValue={radius.lg} />
-          <Skeleton height={176} width={168} radiusValue={radius.lg} />
-        </View>
-      ) : recent.length === 0 ? (
-        <Card style={styles.emptyCard}>
-          <View style={styles.emptyIcon}>
-            <Ionicons name="film-outline" size={22} color={colors.accent} />
+            <HeroAction icon="snow-outline" label={t('My fridge')} onPress={() => router.push('/fridge')} />
           </View>
-          <View style={styles.flex}>
-            <Text style={styles.emptyTitle}>{t('Your first film starts with one photo')}</Text>
-            <Text style={styles.emptyBody}>
-              {t('Dinner, leftovers, a fridge raid — we will make it look cinematic.')}
-            </Text>
+        </View>
+
+        <View style={styles.panel}>
+          <View style={styles.grid}>
+            {TOOLS.map((tool) => (
+              <Pressable
+                key={tool.label}
+                onPress={tool.onPress}
+                accessibilityRole="button"
+                accessibilityLabel={t(tool.label)}
+                style={({ pressed }) => [styles.tool, pressed && styles.pressedSoft]}>
+                <View style={styles.toolIcon}>
+                  <Ionicons name={tool.icon} size={21} color={colors.inkDim} />
+                </View>
+                <Text style={styles.toolLabel} numberOfLines={1}>
+                  {t(tool.label)}
+                </Text>
+              </Pressable>
+            ))}
           </View>
-        </Card>
-      ) : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.recentScroll}
-          contentContainerStyle={styles.recentRow}>
-          {recent.map((item) => (
-            <RecentCard key={item.id} preview={item} />
-          ))}
-        </ScrollView>
-      )}
 
-      <Pressable
-        onPress={() => router.push('/fridge')}
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.fridgeStrip, pressed && { opacity: 0.85 }]}>
-        <GlassLayer preset={glass.thin} sheen={false} />
-        <LinearGradient
-          colors={['rgba(180,192,150,0.16)', 'rgba(20,16,13,0)']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-        <View style={styles.fridgeIcon}>
-          <Ionicons name="snow" size={20} color={colors.sage} />
+          <Pressable
+            onPress={() => router.push(pro ? '/settings' : '/paywall')}
+            accessibilityRole="button"
+            accessibilityLabel={pro ? t('Manage subscription') : t('Unlock DishFilm Pro')}
+            style={({ pressed }) => [styles.pro, pressed && styles.pressedSoft]}>
+            <View style={styles.proIcon}>
+              <Ionicons name="diamond-outline" size={16} color={colors.gold} />
+            </View>
+            <View style={styles.flex}>
+              <Text style={styles.proTitle}>{pro ? t('DishFilm Pro') : t('Unlock DishFilm Pro')}</Text>
+              <Text style={styles.proSub} numberOfLines={1}>
+                {pro
+                  ? t('Manage subscription')
+                  : t('More films, both languages, no watermark — for less than one takeaway.')}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={colors.faint} />
+          </Pressable>
+
+          <Pressable
+            onPress={() => router.push('/sample')}
+            accessibilityRole="button"
+            accessibilityLabel={t('Watch a sample film')}
+            style={({ pressed }) => [
+              styles.sample,
+              { height: tablet ? 200 : 150 },
+              pressed && styles.pressedSoft,
+            ]}>
+            <Image
+              source={require('../../assets/sample-poster.jpg')}
+              style={StyleSheet.absoluteFill}
+              contentFit="cover"
+              contentPosition="top"
+            />
+            <LinearGradient
+              colors={['rgba(7,6,5,0.08)', 'rgba(7,6,5,0.55)', 'rgba(7,6,5,0.9)']}
+              locations={[0, 0.55, 1]}
+              pointerEvents="none"
+              style={StyleSheet.absoluteFill}
+            />
+            <View style={styles.sampleCopy}>
+              <Text style={styles.sampleKicker}>{t('Sample film')}</Text>
+              <Text style={styles.sampleTitle}>{t('Watch a sample film')}</Text>
+              <Text style={styles.sampleBody}>
+                {t('Chef on camera')} · {t('Both languages')}
+              </Text>
+            </View>
+            <View style={styles.samplePlay}>
+              <Ionicons name="play" size={16} color={colors.white} />
+            </View>
+          </Pressable>
         </View>
-        <View style={styles.flex}>
-          <Text style={styles.fridgeTitle}>{t('What is in the fridge?')}</Text>
-          <Text style={styles.fridgeBody}>{t('Scan a shelf and get ideas for tonight.')}</Text>
+
+        <View style={styles.bottomSpace} />
         </View>
-        <Ionicons name="arrow-forward" size={18} color={colors.inkDim} />
-      </Pressable>
-
-      <Text style={styles.footer}>
-        {t('Films are generated, not stock footage. Sample shown for reference.')}
-      </Text>
-    </Screen>
-  );
-}
-
-function Trust({ icon, label, sub }: { icon: IconName; label: string; sub: string }) {
-  return (
-    <View style={styles.trust}>
-      <Ionicons name={icon} size={16} color={colors.accent} />
-      <Text style={styles.trustLabel}>{label}</Text>
-      <Text style={styles.trustSub}>{sub}</Text>
+      </ScrollView>
     </View>
   );
 }
 
-function Benefit({ text }: { text: string }) {
-  return (
-    <View style={styles.benefit}>
-      <Ionicons name="checkmark-circle" size={15} color={colors.good} />
-      <Text style={styles.benefitText}>{text}</Text>
-    </View>
-  );
-}
-
-function ToolCard({
+function HeroAction({
   icon,
-  title,
-  caption,
+  label,
   onPress,
+  primary = false,
 }: {
   icon: IconName;
-  title: string;
-  caption: string;
+  label: string;
   onPress: () => void;
+  primary?: boolean;
 }) {
   return (
-    <View style={styles.toolShadow}>
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.tool, pressed && { opacity: 0.8, transform: [{ scale: 0.99 }] }]}>
-        <GlassLayer preset={glass.thin} sheen={false} />
-        <View pointerEvents="none" style={styles.toolHairline} />
-        <View style={styles.toolIcon}>
-          <Ionicons name={icon} size={20} color={colors.accent} />
-        </View>
-        <Text style={styles.toolTitle}>{title}</Text>
-        <Text style={styles.toolCaption}>{caption}</Text>
-      </Pressable>
-    </View>
-  );
-}
-
-function RecentCard({ preview }: { preview: PreviewView }) {
-  const meta = statusMeta(preview.status);
-  return (
     <Pressable
-      onPress={() => router.push(`/preview/${preview.id}`)}
+      onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.recentCard, pressed && { opacity: 0.85 }]}>
-      <Artwork seed={preview.recipe.name} rounded={radius.lg} style={styles.recentArt} />
-      <LinearGradient
-        colors={['transparent', 'rgba(7,6,5,0.88)']}
-        style={[StyleSheet.absoluteFill, { borderRadius: radius.lg }]}
-      />
-      <View style={styles.recentBadge}>
-        <Pill text={meta.label} tone={meta.tone} />
-      </View>
-      <View style={styles.recentPlay}>
-        <Ionicons name="play" size={14} color={colors.white} />
-      </View>
-      <View style={styles.recentCopy}>
-        <Text style={styles.recentTitle} numberOfLines={2}>
-          {preview.recipe.name}
-        </Text>
-        <Text style={styles.recentMeta}>{shortDate(preview.createdAt)}</Text>
-      </View>
+      accessibilityLabel={label}
+      style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+      {primary ? (
+        <View style={[styles.actionCircle, styles.actionCirclePrimary]}>
+          <LinearGradient
+            colors={['#FFC495', '#FF8A55', '#EE5F28']}
+            start={{ x: 0.15, y: 0 }}
+            end={{ x: 0.9, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <Ionicons name={icon} size={26} color="#2A1206" />
+        </View>
+      ) : (
+        <View style={styles.actionCircle}>
+          <Ionicons name={icon} size={20} color={colors.white} />
+        </View>
+      )}
+      <Text style={[styles.actionLabel, primary && styles.actionLabelPrimary]}>{label}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingTop: space.sm, paddingHorizontal: space.xl, paddingBottom: 140, gap: space.lg },
+  root: { flex: 1, backgroundColor: colors.panel },
+  scroll: { flexGrow: 1 },
   flex: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  brandMark: {
-    width: 28,
-    height: 28,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.accent,
-    ...shadow.glow,
-  },
-  brandText: { ...type.kicker, color: colors.ink },
-  planPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderRadius: radius.pill,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.glassLine,
-  },
-  planPillText: { ...type.tiny, color: colors.ink },
+  pressed: { opacity: 0.78 },
+  pressedSoft: { opacity: 0.62 },
 
-  heroShadow: {
-    borderRadius: radius.xxl,
-    ...shadow.card,
-  },
   hero: {
     height: 470,
-    borderRadius: radius.xxl,
-    justifyContent: 'flex-end',
-    overflow: 'hidden',
+    minHeight: 400,
     backgroundColor: colors.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.glassLine,
-  },
-  heroChips: {
-    position: 'absolute',
-    top: space.lg,
-    left: space.lg,
-    right: space.lg,
-    flexDirection: 'row',
-    gap: space.sm,
-    flexWrap: 'wrap',
-  },
-  heroChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    backgroundColor: 'rgba(7,6,5,0.42)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.2)',
-  },
-  heroChipText: { ...type.tiny, color: colors.ink },
-  heroCopy: { padding: space.xl, gap: space.sm },
-  heroKicker: { ...type.kicker, color: colors.gold },
-  heroTitle: { ...type.display, color: colors.white, maxWidth: 320 },
-  heroBody: { ...type.body, color: colors.inkDim, maxWidth: 340, marginBottom: space.xs },
-  heroCta: { marginTop: space.sm },
-
-  trustRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.glassLineSoft,
-    backgroundColor: 'rgba(255,255,255,0.035)',
-    paddingVertical: space.md,
-  },
-  trust: { flex: 1, alignItems: 'center', gap: 2 },
-  trustLabel: { ...type.smallStrong, color: colors.ink },
-  trustSub: { ...type.tiny, color: colors.faint },
-  trustDivider: { width: StyleSheet.hairlineWidth, height: 28, backgroundColor: colors.line },
-
-  toolRow: { flexDirection: 'row', gap: space.md },
-  toolShadow: { flex: 1, borderRadius: radius.lg, ...shadow.card },
-  tool: {
-    flex: 1,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.glassLine,
-    padding: space.lg,
-    gap: 4,
     overflow: 'hidden',
   },
-  toolHairline: {
-    position: 'absolute',
-    top: 0,
-    left: 20,
-    right: 20,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+  heroTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 21,
+    paddingBottom: 4,
   },
+  wordmarkRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+  wordmark: {
+    fontSize: 19,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    color: colors.ink,
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowRadius: 10,
+    textShadowOffset: { width: 0, height: 1 },
+  },
+  heart: {
+    width: 35,
+    height: 35,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(18,14,11,0.32)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.3)',
+  },
+
+  heroActions: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 28,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 34,
+  },
+  action: { width: 78, alignItems: 'center', gap: 8 },
+  actionCircle: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(20,16,13,0.34)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.3)',
+    overflow: 'hidden',
+  },
+  actionCirclePrimary: {
+    width: 67,
+    height: 67,
+    borderRadius: 34,
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+    shadowColor: '#EE5F28',
+    shadowOpacity: 0.46,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 10,
+  },
+  actionLabel: { fontSize: 10.5, color: 'rgba(255,255,255,0.88)', letterSpacing: 0.2 },
+  actionLabelPrimary: { fontSize: 11, fontWeight: '700', color: colors.white },
+
+  panel: {
+    marginTop: -24,
+    backgroundColor: colors.panel,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: 20,
+    paddingHorizontal: 12,
+    paddingBottom: 4,
+  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 18 },
+  tool: { width: '25%', alignItems: 'center', gap: 7 },
   toolIcon: {
-    width: 38,
-    height: 38,
+    width: 39,
+    height: 39,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.accentSoft,
-    marginBottom: space.sm,
-  },
-  toolTitle: { ...type.bodyStrong, color: colors.ink },
-  toolCaption: { ...type.small, color: colors.faint },
-
-  proShadow: { borderRadius: radius.xl, ...shadow.card },
-  proCard: {
-    borderRadius: radius.xl,
+    backgroundColor: 'rgba(255,255,255,0.035)',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,122,69,0.32)',
-    padding: space.lg,
-    gap: space.md,
-    overflow: 'hidden',
+    borderColor: 'rgba(255,255,255,0.05)',
   },
-  proHairline: {
-    position: 'absolute',
-    top: 0,
-    left: 24,
-    right: 24,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255,200,160,0.45)',
-  },
-  proTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
-  cardKicker: { ...type.kicker, color: colors.faint },
-  cardTitle: { ...type.heading, color: colors.ink, marginTop: 2 },
-  meters: { gap: space.md },
-  proBenefits: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  benefit: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  benefitText: { ...type.small, color: colors.inkDim },
-  fine: { ...type.small, color: colors.faint },
+  toolLabel: { fontSize: 10, color: '#9C9287', letterSpacing: 0.1 },
 
-  recentScroll: { marginHorizontal: -space.xl },
-  recentRow: { flexDirection: 'row', gap: space.md, paddingHorizontal: space.xl, paddingVertical: 2 },
-  recentCard: {
-    width: 168,
-    height: 184,
-    borderRadius: radius.lg,
+  pro: {
+    marginTop: 18,
+    minHeight: 49,
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,122,69,0.22)',
+    backgroundColor: 'rgba(255,122,69,0.075)',
+  },
+  proIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(245,199,126,0.12)',
+  },
+  proTitle: { ...type.smallStrong, color: colors.ink },
+  proSub: { ...type.tiny, color: colors.faint, fontWeight: '400', marginTop: 1 },
+
+  sample: {
+    marginTop: 16,
+    borderRadius: 14,
     overflow: 'hidden',
     backgroundColor: colors.card,
   },
-  recentArt: { width: '100%', height: '100%' },
-  recentBadge: { position: 'absolute', top: space.sm, left: space.sm },
-  recentPlay: {
+  sampleCopy: { position: 'absolute', left: 14, right: 64, bottom: 14, gap: 2 },
+  sampleKicker: { ...type.kicker, color: colors.gold, fontSize: 9 },
+  sampleTitle: { ...type.heading, color: colors.white },
+  sampleBody: { ...type.tiny, color: colors.inkDim, fontWeight: '500' },
+  samplePlay: {
     position: 'absolute',
-    top: space.sm,
-    right: space.sm,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    right: 14,
+    bottom: 14,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(7,6,5,0.5)',
@@ -509,41 +358,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.3)',
     paddingLeft: 2,
   },
-  recentCopy: { position: 'absolute', left: space.md, right: space.md, bottom: space.md, gap: 2 },
-  recentTitle: { ...type.bodyStrong, color: colors.white },
-  recentMeta: { ...type.tiny, color: colors.inkDim, fontWeight: '500' },
 
-  emptyCard: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  emptyIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.accentSoft,
-  },
-  emptyTitle: { ...type.bodyStrong, color: colors.ink },
-  emptyBody: { ...type.small, color: colors.muted, marginTop: 2 },
-
-  fridgeStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.glassLine,
-    padding: space.lg,
-    overflow: 'hidden',
-  },
-  fridgeIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(180,192,150,0.14)',
-  },
-  fridgeTitle: { ...type.bodyStrong, color: colors.ink },
-  fridgeBody: { ...type.small, color: colors.muted, marginTop: 1 },
-  footer: { ...type.tiny, color: colors.faint, textAlign: 'center', marginTop: space.sm },
+  bottomSpace: { height: 112 },
 });

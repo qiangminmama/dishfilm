@@ -18,7 +18,7 @@ export default function Sample() {
 
   return (
     <View style={styles.root}>
-      <FilmPlayer sample rounded={0} showBadge={false} />
+      <FilmPlayer sample rounded={0} showBadge={false} contentFit="contain" />
       <LinearGradient
         colors={['rgba(7,6,5,0.72)', 'rgba(7,6,5,0)', 'rgba(7,6,5,0.9)']}
         locations={[0, 0.4, 1]}
@@ -71,7 +71,7 @@ function Meta({ icon, text }: { icon: 'time-outline' | 'person-outline' | 'langu
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000000' },
-  safe: { flex: 1, justifyContent: 'space-between' },
+  safe: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'space-between' },
   top: {
     flexDirection: 'row',
     alignItems: 'center',

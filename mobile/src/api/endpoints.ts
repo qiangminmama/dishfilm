@@ -47,7 +47,7 @@ export const recognitionApi = {
   /** Uploads a photo and analyses it. Resolves with status "succeeded" or "failed". */
   async analyse(uri: string, mime: string): Promise<RecognitionView> {
     const { uploadId } = await uploadImage(uri, mime);
-    return api.post<RecognitionView>('/v1/recognitions', { uploadId });
+    return api.postSlow<RecognitionView>('/v1/recognitions', { uploadId });
   },
   get: (id: string) => api.get<RecognitionView>(`/v1/recognitions/${id}`),
   /** Starts a video preview from a recognised dish. Returns 202 with the queued preview. */
@@ -71,7 +71,7 @@ export const fridgeApi = {
   /** Uploads a fridge photo and reads it. Status "failed" means nothing was saved. */
   async scan(uri: string, mime: string): Promise<FridgeScanView> {
     const { uploadId } = await uploadImage(uri, mime);
-    return api.post<FridgeScanView>('/v1/fridge/scans', { uploadId });
+    return api.postSlow<FridgeScanView>('/v1/fridge/scans', { uploadId });
   },
   confirm: (scanId: string, items: { name: string; category: string; quantity: string }[]) =>
     api.post<FridgeItem[]>('/v1/fridge/items', { scanId, items }),

@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { useEvent } from 'expo';
 import { Ionicons } from '@expo/vector-icons';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -18,12 +19,17 @@ export function FilmPlayer({
   rounded = radius.lg,
   autoPlay = true,
   showBadge = true,
+  poster,
+  contentFit = 'cover',
 }: {
   url?: string | null;
   sample?: boolean;
   rounded?: number;
   autoPlay?: boolean;
   showBadge?: boolean;
+  /** Shown under the video until the first frame arrives, so the stage is never blank. */
+  poster?: ReactNode;
+  contentFit?: 'cover' | 'contain';
 }) {
   const { lang } = useI18n();
   const source = useMemo(() => {
@@ -42,11 +48,21 @@ export function FilmPlayer({
   const { status } = useEvent(player, 'statusChange', { status: player.status });
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
   const [firstFrame, setFirstFrame] = useState(false);
+  const [started, setStarted] = useState(false);
   const failed = status === 'error';
   // Treat a ready player as loaded too: autoplay can be blocked (web, Low Power
   // Mode), and then no first frame arrives until the viewer taps play.
   const ready = firstFrame || status === 'readyToPlay';
   const isSample = !url && sample;
+
+  // Keep the poster up until playback actually starts; a paused video at 0 can
+  // render a blank first frame and make the stage look broken.
+  useEffect(() => {
+    const subscription = player.addListener('playingChange', ({ isPlaying: playing }) => {
+      if (playing) setStarted(true);
+    });
+    return () => subscription.remove();
+  }, [player]);
 
   const toggle = () => {
     if (player.playing) player.pause();
@@ -55,10 +71,15 @@ export function FilmPlayer({
 
   return (
     <View style={[styles.root, { borderRadius: rounded }]}>
+      {poster ?? (
+        !url ? (
+          <Image source={require('../../assets/sample-poster.jpg')} style={StyleSheet.absoluteFill} contentFit={contentFit} />
+        ) : null
+      )}
       <VideoView
         player={player}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
+        style={[StyleSheet.absoluteFill, { opacity: started ? 1 : 0 }]}
+        contentFit={contentFit}
         nativeControls
         fullscreenOptions={{ enable: true }}
         onFirstFrameRender={() => setFirstFrame(true)}
