@@ -77,5 +77,10 @@ export const fridgeApi = {
     api.post<FridgeItem[]>('/v1/fridge/items', { scanId, items }),
   list: () => api.get<FridgeItem[]>('/v1/fridge/items'),
   markUsed: (id: string) => api.del(`/v1/fridge/items/${id}`),
-  ideas: () => api.post<{ ideas: DishIdea[] }>('/v1/fridge/ideas'),
+  ideas: () => api.postSlow<{ ideas: DishIdea[] }>('/v1/fridge/ideas', {}, 120_000),
+};
+
+export const pushApi = {
+  /** Registers the native APNs device token for the signed-in user. */
+  register: (token: string) => api.post<void>('/v1/push/devices', { token, platform: 'ios' }),
 };

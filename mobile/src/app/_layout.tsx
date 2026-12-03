@@ -8,6 +8,7 @@ import { BottomNav, TAB_ROUTES } from '../components/BottomNav';
 import { Welcome } from '../components/Welcome';
 import { ensureSession } from '../lib/session';
 import { loadLanguage, t } from '../lib/i18n';
+import { registerPush, subscribePushNavigation } from '../lib/push';
 import { getItem, setItem } from '../lib/storage';
 import { colors, radius, space, type } from '../lib/theme';
 
@@ -31,6 +32,15 @@ export default function RootLayout() {
   useEffect(() => {
     start();
   }, [start]);
+
+  useEffect(() => subscribePushNavigation(), []);
+
+  useEffect(() => {
+    if (!ready || !welcomeDone) return;
+    registerPush().catch(() => {
+      // Permission denied, simulator, or APNs not configured: the in-app banner still works.
+    });
+  }, [ready, welcomeDone]);
 
   const retry = useCallback(() => {
     setError(null);

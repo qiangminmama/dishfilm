@@ -187,6 +187,18 @@ const ZH: Record<string, string> = {
     '我们识别里面的食材并估算保质期，清单由你确认。',
   'Shelf life is estimated by food type, not read from the printed date.':
     '保质期按食材类型估算，不会读取包装上的日期。',
+  'Your film is ready': '视频已生成',
+  'Your storyboard is ready': '分镜已生成',
+  'The video for “{name}” has finished generating.': '《{name}》的视频已经生成完成。',
+  'The storyboard is ready. Video generation is not enabled on this server.':
+    '分镜已生成；当前服务器还未开启视频生成。',
+  'Watch now': '立即观看',
+  'View storyboard': '查看分镜',
+  'Later': '稍后',
+  'Starting your film': '正在开始生成',
+  'Saving the recipe': '保存菜谱',
+  'Directing the scenes': '生成分镜',
+  'Queuing the render': '提交渲染',
   'Drop in your dish': '放入你的菜品照片',
   'Tap to choose a photo from your library, or use the camera below.':
     '点击从相册选择，或用下方相机拍摄。',

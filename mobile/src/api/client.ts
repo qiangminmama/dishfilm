@@ -1,5 +1,6 @@
 import { API_BASE_URL } from './config';
 import type { ApiErrorBody } from './types';
+import { prepareForUpload } from '../lib/prepareImage';
 import { clearSession, ensureSession, getToken } from '../lib/session';
 
 /** Error thrown for any non-2xx response. `code` is the backend error code, e.g. "quota_exceeded". */
@@ -130,9 +131,11 @@ function safeParse(text: string): unknown {
 export async function uploadImage(uri: string, mime: string, retry = true): Promise<{ uploadId: string }> {
   const token = await getToken();
 
+  const prepared = await prepareForUpload(uri, mime);
+
   let blob: Blob;
   try {
-    blob = await (await fetch(uri)).blob();
+    blob = await (await fetch(prepared.uri)).blob();
   } catch {
     throw new ApiError(0, 'read_failed', 'Could not read that photo from this device. Please choose it again.');
   }
@@ -144,7 +147,7 @@ export async function uploadImage(uri: string, mime: string, retry = true): Prom
       {
         method: 'POST',
         headers: {
-          'Content-Type': mime,
+          'Content-Type': prepared.mime,
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: blob,

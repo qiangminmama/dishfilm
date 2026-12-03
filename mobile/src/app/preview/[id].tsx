@@ -17,6 +17,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { previewApi } from '../../api/endpoints';
 import type { PreviewView, ProductionPlan } from '../../api/types';
 import { FilmPlayer } from '../../components/FilmPlayer';
+import { InAppNotification } from '../../components/InAppNotification';
 import {
   Artwork,
   Button,
@@ -48,7 +49,9 @@ export default function Preview() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [activeFrame, setActiveFrame] = useState(0);
+  const [notice, setNotice] = useState<{ title: string; body: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastStatus = useRef<string | null>(null);
   const scrollRef = useRef<ScrollViewInstance | null>(null);
   const attachScroll = useCallback((node: ScrollViewInstance | null) => {
     scrollRef.current = node;
@@ -74,6 +77,25 @@ export default function Preview() {
       if (timer.current) clearTimeout(timer.current);
     };
   }, [load]);
+
+  const dismissNotice = useCallback(() => setNotice(null), []);
+
+  // Announce only the transition from queued/running to succeeded. Opening an
+  // already-finished film from the library should not pop the banner again.
+  useEffect(() => {
+    if (!preview) return;
+    const previous = lastStatus.current;
+    lastStatus.current = preview.status;
+    if (preview.status !== 'succeeded' || !previous || previous === 'succeeded') return;
+
+    const hasVideo = Boolean(preview.result?.videoUrl);
+    setNotice({
+      title: hasVideo ? t('Your film is ready') : t('Your storyboard is ready'),
+      body: hasVideo
+        ? t('The video for “{name}” has finished generating.', { name: preview.recipe.name })
+        : t('The storyboard is ready. Video generation is not enabled on this server.'),
+    });
+  }, [preview]);
 
   async function run(
     key: string,
@@ -219,19 +241,20 @@ export default function Preview() {
         : colors.accent;
 
   return (
-    <Screen
-      scroll
-      scrollRef={attachScroll}
-      scrollId="preview-scroll"
-      contentContainerStyle={[styles.content, { maxWidth: layout.phoneWidth, width: '100%', alignSelf: 'center' }]}
-      header={
-        <PreviewTopBar
-          title={recipe.name}
-          subtitle={subtitle}
-          onBack={backToLibrary}
-          onExport={succeeded ? share : undefined}
-        />
-      }
+    <View style={styles.screenRoot}>
+      <Screen
+        scroll
+        scrollRef={attachScroll}
+        scrollId="preview-scroll"
+        contentContainerStyle={[styles.content, { maxWidth: layout.phoneWidth, width: '100%', alignSelf: 'center' }]}
+        header={
+          <PreviewTopBar
+            title={recipe.name}
+            subtitle={subtitle}
+            onBack={backToLibrary}
+            onExport={succeeded ? share : undefined}
+          />
+        }
       footer={
         <View style={[styles.footer, styles.footerNarrow]}>
           {active ? (
@@ -583,6 +606,18 @@ export default function Preview() {
         <Text style={styles.deleteText}>{busy === 'delete' ? t('Deleting…') : t('Delete this film')}</Text>
       </Pressable>
     </Screen>
+      <InAppNotification
+        visible={notice !== null}
+        title={notice?.title ?? ''}
+        body={notice?.body ?? ''}
+        onPress={() => {
+          dismissNotice();
+          setActiveFrame(0);
+          scrollRef.current?.scrollTo({ y: 0, animated: true });
+        }}
+        onClose={dismissNotice}
+      />
+    </View>
   );
 }
 
@@ -762,6 +797,7 @@ function clock(seconds: number): string {
 }
 
 const styles = StyleSheet.create({
+  screenRoot: { flex: 1 },
   flex: { flex: 1 },
   content: { padding: 0, paddingBottom: 120, gap: 0 },
   sectionPad: { paddingHorizontal: space.lg },

@@ -1,75 +1,98 @@
 {
-  "expo": {
-    "name": "DishFilm",
-    "slug": "dishfilm",
-    "scheme": "dishfilm",
-    "version": "1.1.6",
-    "orientation": "portrait",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#070606",
-    "icon": "./assets/icon.png",
-    "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.dishfilm.app",
-      "buildNumber": "16",
-      "config": {
-        "usesNonExemptEncryption": false
-      },
-      "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "DishFilm reads a food or fridge photo you choose so it can identify the dish or ingredients.",
-        "NSCameraUsageDescription": "DishFilm uses the camera to photograph a dish or your fridge contents.",
-        "NSAppTransportSecurity": {
-          "NSAllowsLocalNetworking": true
-        }
-      }
-    },
-    "android": {
-      "package": "com.dishfilm.app",
-      "versionCode": 16,
-      "adaptiveIcon": {
-        "backgroundColor": "#0B0A09",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false
-    },
-    "web": {
-      "favicon": "./assets/favicon.png"
-    },
-    "plugins": [
-      "expo-secure-store",
-      [
-        "expo-router",
-        {
-          "root": "src/app"
-        }
-      ],
-      "expo-status-bar",
-      "expo-image",
-      "expo-iap",
-      [
-        "expo-splash-screen",
-        {
-          "image": "./assets/splash-icon.png",
-          "imageWidth": 200,
-          "resizeMode": "contain",
-          "backgroundColor": "#070606"
-        }
-      ],
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "DishFilm reads a food or fridge photo you choose so it can identify the dish or ingredients.",
-          "cameraPermission": "DishFilm uses the camera to photograph a dish or your fridge contents."
-        }
-      ],
-      "expo-font",
-      "expo-video",
-      "expo-localization"
-    ],
-    "experiments": {
-      "typedRoutes": true
-    }
-  }
+    "expo":  {
+                 "name":  "DishFilm",
+                 "slug":  "dishfilm",
+                 "scheme":  "dishfilm",
+                 "version":  "1.2.0",
+                 "orientation":  "portrait",
+                 "userInterfaceStyle":  "dark",
+                 "backgroundColor":  "#070606",
+                 "icon":  "./assets/icon.png",
+                 "ios":  {
+                             "supportsTablet":  true,
+                             "bundleIdentifier":  "com.dishfilm.app",
+                             "buildNumber":  "18",
+                             "config":  {
+                                            "usesNonExemptEncryption":  false
+                                        },
+                             "infoPlist":  {
+                                               "NSPhotoLibraryUsageDescription":  "DishFilm reads a food or fridge photo you choose so it can identify the dish or ingredients.",
+                                               "NSCameraUsageDescription":  "DishFilm uses the camera to photograph a dish or your fridge contents.",
+                                               "NSAppTransportSecurity":  {
+                                                                              "NSAllowsLocalNetworking":  true
+                                                                          }
+                                           }
+                         },
+                 "android":  {
+                                 "package":  "com.dishfilm.app",
+                                 "versionCode":  18,
+                                 "adaptiveIcon":  {
+                                                      "backgroundColor":  "#0B0A09",
+                                                      "foregroundImage":  "./assets/android-icon-foreground.png",
+                                                      "backgroundImage":  "./assets/android-icon-background.png",
+                                                      "monochromeImage":  "./assets/android-icon-monochrome.png"
+                                                  },
+                                 "predictiveBackGestureEnabled":  false,
+                                 "permissions":  [
+                                                     "android.permission.RECORD_AUDIO"
+                                                 ]
+                             },
+                 "web":  {
+                             "favicon":  "./assets/favicon.png"
+                         },
+                 "plugins":  [
+                                 [
+                                     "expo-notifications",
+                                     {
+                                         "enableRemoteNotifications":  true,
+                                         "enableBackgroundRemoteNotifications":  false
+                                     }
+                                 ],
+                                 "expo-secure-store",
+                                 [
+                                     "expo-router",
+                                     {
+                                         "root":  "src/app"
+                                     }
+                                 ],
+                                 "expo-status-bar",
+                                 "expo-image",
+                                 "expo-iap",
+                                 [
+                                     "expo-splash-screen",
+                                     {
+                                         "image":  "./assets/splash-icon.png",
+                                         "imageWidth":  200,
+                                         "resizeMode":  "contain",
+                                         "backgroundColor":  "#070606"
+                                     }
+                                 ],
+                                 [
+                                     "expo-image-picker",
+                                     {
+                                         "photosPermission":  "DishFilm reads a food or fridge photo you choose so it can identify the dish or ingredients.",
+                                         "cameraPermission":  "DishFilm uses the camera to photograph a dish or your fridge contents."
+                                     }
+                                 ],
+                                 "expo-font",
+                                 "expo-video",
+                                 "expo-localization"
+                             ],
+                 "experiments":  {
+                                     "typedRoutes":  true
+                                 },
+                 "owner":  "qiangmin1",
+                 "extra":  {
+                               "router":  {
+                                              "root":  "src/app",
+                                              "asyncRoutes":  {
+                                                                  "web":  true
+                                                              }
+                                          },
+                               "eas":  {
+                                           "projectId":  "6d2750d5-44d5-489a-a0ba-cbfd7c6f620c"
+                                       },
+                               "apiUrl":  "https://scoil3.com/dishfilm-api"
+                           }
+             }
 }

@@ -25,6 +25,7 @@ import { messageFor } from '../../lib/errors';
 import { t } from '../../lib/i18n';
 import { colors, radius, space, type } from '../../lib/theme';
 import { useOptions } from '../../lib/useOptions';
+import { ProcessingOverlay } from '../../components/ProcessingOverlay';
 
 export default function Recognition() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -299,6 +300,12 @@ export default function Recognition() {
       </Card>
 
       <ErrorText message={error ?? optionsError} onRetry={optionsError ? retryOptions : undefined} />
+
+      <ProcessingOverlay
+        visible={busy}
+        title={t('Starting your film')}
+        steps={[t('Saving the recipe'), t('Directing the scenes'), t('Queuing the render')]}
+      />
     </Screen>
   );
 }
