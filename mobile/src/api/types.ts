@@ -6,8 +6,10 @@ export type ApiErrorBody = {
 
 export type Usage = { period: string; used: number; limit: number };
 
+export type PlanId = 'free' | 'pro' | 'pro5' | 'pro20' | 'unlimited';
+
 export type BillingStatus = {
-  plan: 'free' | 'pro';
+  plan: PlanId;
   planExpiresAt: string | null;
   provider: string;
   appAccountToken: string;
@@ -19,7 +21,7 @@ export type RecoveredSession = { token: string; userId: string; recoveryCode: st
 
 export type Me = {
   userId: string;
-  plan: 'free' | 'pro';
+  plan: PlanId;
   planExpiresAt: string | null;
   previews: Usage;
   recognitions: Usage;
@@ -83,7 +85,14 @@ export type PreviewResult = {
 export type ProductionPlan = {
   videoPrompt: string;
   styleNotes: string;
-  scenes: { index: number; title: string; overlayText?: string; durationSec?: number }[];
+  scenes: {
+    index: number;
+    title: string;
+    action?: string;
+    referenceImagePrompt?: string;
+    overlayText?: string;
+    durationSec?: number;
+  }[];
 };
 
 export type PreviewView = {
@@ -123,7 +132,7 @@ export type RecognitionConfirm = {
   voice: string;
 };
 
-export type FridgeScannedItem = { name: string; category: string; quantity: string };
+export type FridgeScannedItem = { name: string; category: string; quantity: string | null };
 
 export type FridgeScanView = {
   id: string;
@@ -137,7 +146,7 @@ export type FridgeItem = {
   id: string;
   name: string;
   category: string;
-  quantity: string;
+  quantity: string | null;
   addedAt: string;
   expiresOn: string;
   daysInFridge: number;

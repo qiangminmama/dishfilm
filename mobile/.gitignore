@@ -18,6 +18,10 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 
+# Local signing credentials and downloaded builds
+credentials*.json
+build-out/
+
 # Metro
 .metro-health-check*
 
@@ -39,3 +43,4 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+

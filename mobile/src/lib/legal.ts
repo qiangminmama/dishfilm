@@ -3,9 +3,7 @@
  * copies (or override them with EXPO_PUBLIC_PRIVACY_URL / EXPO_PUBLIC_TERMS_URL).
  */
 export const PRIVACY_URL =
-  process.env.EXPO_PUBLIC_PRIVACY_URL ??
-  'https://github.com/qiangminmama/dishfilm/blob/main/legal/privacy.md';
+  process.env.EXPO_PUBLIC_PRIVACY_URL ?? 'https://scoil3.com/dishfilm/privacy.html';
 
 export const TERMS_URL =
-  process.env.EXPO_PUBLIC_TERMS_URL ??
-  'https://github.com/qiangminmama/dishfilm/blob/main/legal/terms.md';
+  process.env.EXPO_PUBLIC_TERMS_URL ?? 'https://scoil3.com/dishfilm/terms.html';

@@ -1,21 +1,37 @@
 {
-  "cli": {
-    "version": ">= 12.0.0",
-    "appVersionSource": "local"
-  },
-  "build": {
-    "development": {
-      "developmentClient": true,
-      "distribution": "internal"
-    },
-    "preview": {
-      "distribution": "internal"
-    },
-    "production": {
-      "autoIncrement": true
-    }
-  },
-  "submit": {
-    "production": {}
-  }
+    "cli":  {
+                "version":  "\u003e= 12.0.0",
+                "appVersionSource":  "local"
+            },
+    "build":  {
+                  "development":  {
+                                      "developmentClient":  true,
+                                      "distribution":  "internal"
+                                  },
+                  "preview":  {
+                                  "distribution":  "internal",
+                                  "credentialsSource":  "local",
+                                  "channel":  "preview"
+                              },
+                  "production":  {
+                                     "distribution":  "store",
+                                     "environment":  "production",
+                                     "autoIncrement":  true,
+                                     "env":  {
+                                                 "EXPO_PUBLIC_API_URL":  "https://scoil3.com/dishfilm-api"
+                                             },
+                                     "credentialsSource":  "local",
+                                     "channel":  "production"
+                                 }
+              },
+    "submit":  {
+                   "production":  {
+                                      "ios":  {
+                                                  "ascAppId":  "6842714638",
+                                                  "ascApiKeyPath":  "credentials/AuthKey_S7XJ8ALC8T.p8",
+                                                  "ascApiKeyId":  "S7XJ8ALC8T",
+                                                  "ascApiKeyIssuerId":  "9d455589-3110-451d-8068-7390f182b3ab"
+                                              }
+                                  }
+               }
 }

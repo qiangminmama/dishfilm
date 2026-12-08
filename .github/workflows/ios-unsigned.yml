@@ -1,0 +1,100 @@
+name: iOS unsigned IPA
+
+# Builds an unsigned .ipa on a macOS runner and publishes it as a GitHub
+# Release asset. The IPA has no Apple signature: sign it on Windows with
+# Sideloadly (free Apple ID) or any other sideloading tool before installing.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ios-build
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_PUBLIC_API_URL: "https://scoil3.com/dishfilm-api"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install JS dependencies
+        working-directory: mobile
+        run: npm ci --no-audit --no-fund
+
+      - name: Generate iOS project
+        working-directory: mobile
+        run: npx expo prebuild --platform ios --clean --no-install
+
+      - name: Install CocoaPods
+        working-directory: mobile/ios
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The CocoaPods CDN occasionally 5xxs on a cold runner; retry a clean install.
+          for attempt in 1 2 3; do
+            echo "pod install attempt $attempt"
+            if pod install --repo-update; then
+              exit 0
+            fi
+            echo "pod install failed on attempt $attempt, cleaning and retrying"
+            rm -rf Pods Podfile.lock
+            sleep 15
+          done
+          exit 1
+
+      - name: Build app (unsigned)
+        working-directory: mobile/ios
+        shell: bash
+        run: |
+          set -euo pipefail
+          WS="$(ls -d ./*.xcworkspace | head -n 1)"
+          SCHEME="$(basename "$WS" .xcworkspace)"
+          echo "workspace=$WS scheme=$SCHEME"
+          xcodebuild \
+            -workspace "$WS" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="$(find "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' | head -n 1)"
+          echo "app=$APP"
+          test -n "$APP"
+          rm -rf Payload DishFilm-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry DishFilm-unsigned.ipa Payload
+          ls -lh DishFilm-unsigned.ipa
+
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="ios-unsigned-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" DishFilm-unsigned.ipa \
+            --title "DishFilm iOS unsigned IPA #${GITHUB_RUN_NUMBER}" \
+            --notes "Unsigned IPA built from ${GITHUB_SHA}. Sign with Sideloadly (free Apple ID) before installing on an iPad."
+          echo "Release: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG"
