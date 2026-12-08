@@ -1,0 +1,192 @@
+name: iOS ad-hoc build
+
+# Produces an installable ad-hoc .ipa (the "DishFilm Ad Hoc" profile, one
+# registered device) so the app can be tried on a real iPhone over the air.
+# The archive is signed automatically with the ASC API key, then re-signed for
+# ad-hoc distribution at export time.
+on:
+  workflow_dispatch:
+    inputs:
+      release_notes:
+        description: Optional text for the run summary
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 150
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_PUBLIC_API_URL: "https://scoil3.com/dishfilm-api"
+      TEAM_ID: "5PH2XYUBX7"
+      BUNDLE_ID: "com.dishfilm.app"
+      ADHOC_PROFILE_NAME: "DishFilm Ad Hoc"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          sw_vers
+
+      - name: Install JS dependencies
+        working-directory: mobile
+        run: npm ci --no-audit --no-fund
+
+      - name: Generate iOS project
+        working-directory: mobile
+        run: npx expo prebuild --platform ios --clean --no-install
+
+      - name: Install CocoaPods
+        working-directory: mobile/ios
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            echo "pod install attempt $attempt"
+            if pod install --repo-update; then
+              exit 0
+            fi
+            echo "pod install failed on attempt $attempt, cleaning and retrying"
+            rm -rf Pods Podfile.lock
+            sleep 15
+          done
+          exit 1
+
+      - name: Import distribution certificate
+        shell: bash
+        env:
+          BUILD_CERT_BASE64: ${{ secrets.BUILD_CERT_BASE64 }}
+          BUILD_CERT_PASSWORD: ${{ secrets.BUILD_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+          echo -n "$BUILD_CERT_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$BUILD_CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning
+
+      - name: Install ad-hoc provisioning profile
+        shell: bash
+        env:
+          ADHOC_PROFILE_BASE64: ${{ secrets.ADHOC_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          echo -n "$ADHOC_PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/adhoc.mobileprovision"
+          UUID="$(/usr/libexec/PlistBuddy -c 'Print :UUID' /dev/stdin <<< "$(security cms -D -i "$RUNNER_TEMP/adhoc.mobileprovision")")"
+          echo "ad-hoc profile UUID=$UUID"
+          cp "$RUNNER_TEMP/adhoc.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+
+      - name: Install App Store Connect API key
+        shell: bash
+        env:
+          ASC_KEY_BASE64: ${{ secrets.ASC_KEY_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          echo -n "$ASC_KEY_BASE64" | base64 --decode > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+
+      - name: Archive app
+        working-directory: mobile/ios
+        shell: bash
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          WS="$(ls -d ./*.xcworkspace | head -n 1)"
+          SCHEME="$(basename "$WS" .xcworkspace)"
+          echo "workspace=$WS scheme=$SCHEME"
+          xcodebuild \
+            -workspace "$WS" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/DishFilm.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            OTHER_CODE_SIGN_FLAGS="--timestamp" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            archive
+
+      - name: Export ad-hoc IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>ad-hoc</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>compileBitcode</key><false/>
+            <key>uploadSymbols</key><false/>
+            <key>stripSwiftSymbols</key><true/>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${BUNDLE_ID}</key><string>${ADHOC_PROFILE_NAME}</string>
+            </dict>
+          </dict>
+          </plist>
+          PLIST
+          mkdir -p "$RUNNER_TEMP/export"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/DishFilm.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates
+          IPA="$(find "$RUNNER_TEMP/export" -name '*.ipa' | head -n 1)"
+          test -n "$IPA"
+          VERSION="$(node -p "require('./mobile/app.json').expo.version")"
+          BUILD="$(node -p "require('./mobile/app.json').expo.ios.buildNumber")"
+          cp "$IPA" "$RUNNER_TEMP/DishFilm-${VERSION}-${BUILD}-adhoc.ipa"
+          ls -lh "$RUNNER_TEMP"/DishFilm-*.ipa
+          shasum -a 256 "$RUNNER_TEMP/DishFilm-${VERSION}-${BUILD}-adhoc.ipa" | tee "$RUNNER_TEMP/ipa.sha256"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DishFilm-adhoc-ipa
+          path: |
+            ${{ runner.temp }}/DishFilm-*-adhoc.ipa
+            ${{ runner.temp }}/ipa.sha256
+          retention-days: 14
+
+      - name: Summary
+        shell: bash
+        run: |
+          {
+            echo "### DishFilm ad-hoc build"
+            echo ""
+            echo "- Version: \`$(node -p "require('./mobile/app.json').expo.version")\` (\`$(node -p "require('./mobile/app.json').expo.ios.buildNumber")\`)"
+            echo "- Profile: \`DishFilm Ad Hoc\`"
+            echo "- SHA-256: \`$(cut -d' ' -f1 "$RUNNER_TEMP/ipa.sha256")\`"
+            echo ""
+            echo "${{ inputs.release_notes }}"
+          } >> "$GITHUB_STEP_SUMMARY"
