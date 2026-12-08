@@ -201,12 +201,21 @@ jobs:
           set -euo pipefail
           mkdir -p "$HOME/.appstoreconnect/private_keys"
           echo -n "$ASC_KEY_BASE64" | base64 --decode > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
-          xcrun altool --upload-app \
-            --type ios \
-            --file "$RUNNER_TEMP/DishFilm.ipa" \
-            --apiKey "$ASC_KEY_ID" \
-            --apiIssuer "$ASC_ISSUER_ID" \
-            --verbose
+          xcrun altool --version || true
+          upload() {
+            xcrun altool --upload-app \
+              --type ios \
+              --file "$RUNNER_TEMP/DishFilm.ipa" \
+              --apiKey "$ASC_KEY_ID" \
+              --apiIssuer "$ASC_ISSUER_ID" \
+              "$@" --verbose
+          }
+          # Xcode 26 ships a rewritten altool; --use-old-altool avoids a known
+          # build-to-app association bug. Fall back if the flag is unsupported.
+          if ! upload --use-old-altool; then
+            echo "retrying upload without --use-old-altool"
+            upload
+          fi
 
       - name: Summary
         shell: bash
